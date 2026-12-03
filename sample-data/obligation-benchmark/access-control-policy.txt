@@ -1,0 +1,9 @@
+Access Control Policy
+
+The IT Administrator must revoke access within 24 hours after an employee terminates.
+
+The IT Administrator must review privileged access every 90 days.
+
+Users must not share passwords with anyone.
+
+The IT Administrator must enable multi-factor authentication for all remote access.

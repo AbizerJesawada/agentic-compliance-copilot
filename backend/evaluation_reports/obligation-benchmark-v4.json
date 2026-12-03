@@ -1,0 +1,80 @@
+{
+  "benchmark": "Obligation graph benchmark v4 (held out)",
+  "documents": 3,
+  "predicted_obligations": 24,
+  "gold_obligations": 24,
+  "extraction": {
+    "matched": 24,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "field_accuracy": {
+      "modality": 1.0,
+      "action": 1.0,
+      "actor": 1.0,
+      "deadline_hours": 1.0,
+      "exception": 1.0,
+      "deadline_text": null
+    },
+    "unmatched_gold": [],
+    "unmatched_predicted": []
+  },
+  "conflicts": {
+    "predicted": 5,
+    "gold": 3,
+    "true_positive": 3,
+    "precision": 0.6,
+    "recall": 1.0,
+    "f1": 0.75,
+    "missing": [],
+    "spurious": [
+      "the claims team must destroy claim files within 2 years of closure. || the claims team must not destroy claim files that are subject to a regulatory hold. || modality",
+      "the claims team must not destroy claim files that are subject to a regulatory hold. || the claims team must retain claim files for 10 years. || modality"
+    ]
+  },
+  "edges": {
+    "predicted_total": 7,
+    "predicted_by_kind": {
+      "condition": 4,
+      "dependency": 3
+    },
+    "evaluated_kinds": [
+      "condition",
+      "dependency"
+    ],
+    "gold": 7,
+    "true_positive": 6,
+    "precision": 0.8571,
+    "recall": 0.8571,
+    "f1": 0.8571,
+    "by_kind": {
+      "condition": {
+        "gold": 4,
+        "predicted": 4,
+        "true_positive": 4,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "dependency": {
+        "gold": 3,
+        "predicted": 3,
+        "true_positive": 2,
+        "precision": 0.6667,
+        "recall": 0.6667,
+        "f1": 0.6667
+      }
+    },
+    "missing": [
+      "the claims team must obtain approval from the compliance team before destroying claim files. || the claims team must destroy claim files within 2 years of closure. || dependency"
+    ],
+    "spurious": [
+      "the claims team must obtain approval from the compliance team before destroying claim files. || the claims team must not destroy claim files that are subject to a regulatory hold. || dependency"
+    ]
+  },
+  "evidence_tests": {
+    "compiled": 24,
+    "coverage": 1.0,
+    "all_have_procedure": true
+  }
+}

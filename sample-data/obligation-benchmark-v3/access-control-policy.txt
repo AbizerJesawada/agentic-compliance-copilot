@@ -1,0 +1,11 @@
+Access Control Policy
+
+The Identity Team must review the privileged access register every month.
+The Identity Team must revoke privileged access within 4 hours of a leaver being recorded.
+Managers must approve access requests before the Identity Team provisions accounts.
+The Identity Team must grant account access within 2 business days of approval.
+The Identity Team must not grant production access to contractors without a signed access agreement.
+The Identity Team must grant production access to contractors only after a background check.
+All staff must complete access control training annually.
+The Identity Team must review the access matrix quarterly.
+The Identity Team must review the supplier register annually.

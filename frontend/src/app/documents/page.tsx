@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { API_BASE_URL, apiFetch, getStoredUser, request } from "@/lib/api";
 import {
   Eye,
   LoaderCircle,
@@ -11,7 +12,6 @@ import {
 } from "lucide-react";
 import { ToastContainer, useToasts } from "@/components/Toast";
 
-const API_BASE_URL = "http://127.0.0.1:8000";
 
 type Document = {
   id: string;
@@ -22,6 +22,7 @@ type Document = {
   status: string;
   version: number;
   created_at: string;
+  owner?: string;
 };
 
 export default function DocumentsPage() {
@@ -31,13 +32,12 @@ export default function DocumentsPage() {
   const [previewDocument, setPreviewDocument] = useState<Document | null>(null);
   const [previewContent, setPreviewContent] = useState("");
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
+  const [retrying, setRetrying] = useState<string | null>(null);
   const { toasts, pushToast, dismissToast } = useToasts();
 
   async function loadDocuments() {
-    setIsLoading(true);
-    setError("");
     try {
-      const response = await fetch(`${API_BASE_URL}/documents`);
+      const response = await apiFetch(`${API_BASE_URL}/documents`);
       if (!response.ok) throw new Error("Could not load documents.");
       const data: { documents: Document[] } = await response.json();
       setDocuments(data.documents ?? []);
@@ -46,11 +46,14 @@ export default function DocumentsPage() {
     } finally { setIsLoading(false); }
   }
 
-  useEffect(() => { void loadDocuments(); }, []);
+  useEffect(() => {
+    const timer = window.setTimeout(() => void loadDocuments(), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   async function deleteDocument(docId: string) {
     try {
-      const response = await fetch(`${API_BASE_URL}/documents/${docId}`, {
+      const response = await apiFetch(`${API_BASE_URL}/documents/${docId}`, {
         method: "DELETE",
       });
       if (!response.ok) throw new Error("Delete failed.");
@@ -64,12 +67,25 @@ export default function DocumentsPage() {
     }
   }
 
+  async function retryIndex(docId: string) {
+    setRetrying(docId);
+    try {
+      await request("/documents/" + encodeURIComponent(docId) + "/retry-index", { method: "POST" });
+      pushToast("Document indexed.");
+      await loadDocuments();
+    } catch (failure) {
+      pushToast(failure instanceof Error ? failure.message : "Index retry failed.", "error");
+    } finally {
+      setRetrying(null);
+    }
+  }
+
   async function openPreview(doc: Document) {
     setPreviewDocument(doc);
     setPreviewContent("");
     setIsPreviewLoading(true);
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_BASE_URL}/documents/${doc.id}/content`
       );
       if (!response.ok) throw new Error("Could not load document content.");
@@ -98,7 +114,7 @@ export default function DocumentsPage() {
         </div>
         <button
           type="button"
-          onClick={() => void loadDocuments()}
+          onClick={() => { setIsLoading(true); setError(""); void loadDocuments(); }}
           className="flex h-9 items-center gap-2 rounded-md border border-zinc-700 px-3 text-sm text-zinc-300 transition hover:bg-zinc-800"
         >
           <RefreshCw size={15} /> Refresh
@@ -145,6 +161,12 @@ export default function DocumentsPage() {
                 </div>
               </div>
               <div className="flex items-center gap-1">
+                {doc.status === "uploaded" && (doc.owner === getStoredUser()?.username || getStoredUser()?.role === "admin") && (
+                  <button type="button" disabled={retrying !== null} onClick={() => void retryIndex(doc.id)}
+                    className="rounded p-2 text-xs text-teal-300 hover:bg-zinc-800 disabled:opacity-50">
+                    {retrying === doc.id ? "Indexing…" : "Retry indexing"}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => void openPreview(doc)}

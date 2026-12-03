@@ -1,0 +1,10 @@
+Clinical Research Data Policy
+
+The Clinical Data Manager must review the trial data monitoring plan every month.
+The Clinical Data Manager must archive trial source documents for 25 years.
+The Principal Investigator must approve every protocol amendment before enrolment continues.
+The Sponsor must not transfer trial data outside the region without a transfer agreement.
+The Sponsor must transfer de-identified trial data only where the ethics committee approves it.
+The Clinical Data Manager must report serious adverse events within 24 hours of notification.
+The Clinical Data Manager must retain the audit trail for at least 5 years.
+The Data Protection Officer must review the consent register every quarter.

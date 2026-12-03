@@ -9,13 +9,20 @@ type Source = {
   distance: number;
 };
 
-type AssistantResult = {
+export type AssistantResult = {
   answer?: string;
   confidence?: string;
   sources?: Source[];
   risk_level?: string;
   risk_score?: number;
   risk_summary?: string;
+  execution?: {
+    retrieved_passages: number;
+    outcome: string;
+    generation_attempted: boolean;
+    duration_ms: number;
+  };
+  token_usage?: { total_tokens: number } | null;
   additional_controls?: Array<{
     control_name: string;
     recommendation: string;
@@ -63,6 +70,21 @@ export default function DetailsPanel({ response, feedbackStatus, onFeedback }: D
               </p>
             </section>
 
+            {response.result.execution && (
+              <section>
+                <p className="text-xs font-medium text-zinc-500">EXECUTION</p>
+                <dl className="mt-2 space-y-1 text-xs text-zinc-300">
+                  <div><dt className="inline">Outcome: </dt><dd className="inline capitalize">{response.result.execution.outcome}</dd></div>
+                  <div><dt className="inline">Passages retrieved: </dt><dd className="inline">{response.result.execution.retrieved_passages}</dd></div>
+                  <div><dt className="inline">Model attempted: </dt><dd className="inline">{response.result.execution.generation_attempted ? "Yes" : "No"}</dd></div>
+                  <div><dt className="inline">Duration: </dt><dd className="inline">{response.result.execution.duration_ms.toLocaleString()} ms</dd></div>
+                  {response.result.token_usage && (
+                    <div><dt className="inline">Tokens reported: </dt><dd className="inline">{response.result.token_usage.total_tokens}</dd></div>
+                  )}
+                </dl>
+              </section>
+            )}
+
             {response.result.risk_level && (
               <section>
                 <p className="text-xs font-medium text-zinc-500">RISK RESULT</p>
@@ -86,7 +108,7 @@ export default function DetailsPanel({ response, feedbackStatus, onFeedback }: D
                       <FileText className="mt-0.5 shrink-0 text-teal-300" size={15} />
                       <div className="min-w-0">
                         <p className="truncate text-zinc-300">
-                          {source.source_path.split("\\").at(-1)}
+                          {source.source_path?.split(/[\\/]/).at(-1) ?? "Unknown source"}
                         </p>
                         <p className="mt-1">Chunk {source.chunk_index + 1}</p>
                       </div>

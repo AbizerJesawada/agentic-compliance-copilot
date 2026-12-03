@@ -1,0 +1,8 @@
+Employee Monitoring Notice
+
+The Human Resources Team must inform employees about monitoring before monitoring begins.
+The Human Resources Team must not monitor private communications without a lawful basis.
+The IT Administrator must restrict access to monitoring records to authorised investigators.
+The Data Protection Officer must review the monitoring impact assessment every 2 years.
+The Human Resources Team must delete monitoring records within 90 days of collection unless a legal hold applies.
+The Human Resources Team should provide a monitoring notice in accessible format.

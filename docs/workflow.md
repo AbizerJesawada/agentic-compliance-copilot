@@ -1,0 +1,27 @@
+# Compliance Copilot workflows
+
+## Question answering and control review
+
+<!-- mermaid:id=workflow -->
+```mermaid
+flowchart LR
+  client["Next.js or MCP client"]
+  api["Authenticated FastAPI"]
+  route["Bounded workflow routing"]
+  retrieval["Chroma retrieval and reranking"]
+  generation["Bounded Gemini generation"]
+  answer["Answer, fallback or abstention"]
+  controls["Quote-matched control candidates"]
+  review["Human review"]
+  store["SQLite decision and audit transaction"]
+  client --> api
+  api --> route
+  route --> retrieval
+  retrieval -->|Sufficient evidence| generation
+  retrieval -->|Insufficient evidence| answer
+  generation -->|Question workflow| answer
+  generation -->|Discovery workflow| controls
+  controls --> review
+  review --> store
+%% portable-canonical-v2:eyJhY2Nlc3NpYmlsaXR5IjpudWxsLCJkYXRhIjp7ImRpcmVjdGlvbiI6IkxSIiwiZWRnZXMiOlt7ImZyb20iOiJjbGllbnQiLCJ0byI6ImFwaSJ9LHsiZnJvbSI6ImFwaSIsInRvIjoicm91dGUifSx7ImZyb20iOiJyb3V0ZSIsInRvIjoicmV0cmlldmFsIn0seyJmcm9tIjoicmV0cmlldmFsIiwibGFiZWwiOiJTdWZmaWNpZW50IGV2aWRlbmNlIiwidG8iOiJnZW5lcmF0aW9uIn0seyJmcm9tIjoicmV0cmlldmFsIiwibGFiZWwiOiJJbnN1ZmZpY2llbnQgZXZpZGVuY2UiLCJ0byI6ImFuc3dlciJ9LHsiZnJvbSI6ImdlbmVyYXRpb24iLCJsYWJlbCI6IlF1ZXN0aW9uIHdvcmtmbG93IiwidG8iOiJhbnN3ZXIifSx7ImZyb20iOiJnZW5lcmF0aW9uIiwibGFiZWwiOiJEaXNjb3Zlcnkgd29ya2Zsb3ciLCJ0byI6ImNvbnRyb2xzIn0seyJmcm9tIjoiY29udHJvbHMiLCJ0byI6InJldmlldyJ9LHsiZnJvbSI6InJldmlldyIsInRvIjoic3RvcmUifV0sIm5vZGVzIjpbeyJpZCI6ImNsaWVudCIsImxhYmVsIjoiTmV4dC5qcyBvciBNQ1AgY2xpZW50In0seyJpZCI6ImFwaSIsImxhYmVsIjoiQXV0aGVudGljYXRlZCBGYXN0QVBJIn0seyJpZCI6InJvdXRlIiwibGFiZWwiOiJCb3VuZGVkIHdvcmtmbG93IHJvdXRpbmcifSx7ImlkIjoicmV0cmlldmFsIiwibGFiZWwiOiJDaHJvbWEgcmV0cmlldmFsIGFuZCByZXJhbmtpbmcifSx7ImlkIjoiZ2VuZXJhdGlvbiIsImxhYmVsIjoiQm91bmRlZCBHZW1pbmkgZ2VuZXJhdGlvbiJ9LHsiaWQiOiJhbnN3ZXIiLCJsYWJlbCI6IkFuc3dlciwgZmFsbGJhY2sgb3IgYWJzdGVudGlvbiJ9LHsiaWQiOiJjb250cm9scyIsImxhYmVsIjoiUXVvdGUtbWF0Y2hlZCBjb250cm9sIGNhbmRpZGF0ZXMifSx7ImlkIjoicmV2aWV3IiwibGFiZWwiOiJIdW1hbiByZXZpZXcifSx7ImlkIjoic3RvcmUiLCJsYWJlbCI6IlNRTGl0ZSBkZWNpc2lvbiBhbmQgYXVkaXQgdHJhbnNhY3Rpb24ifV19LCJkZXNjcmlwdGlvbiI6bnVsbCwiaWQiOiJ3b3JrZmxvdyIsImtpbmQiOiJmbG93Y2hhcnQiLCJzb3VyY2VTaGEyNTYiOiIxY2QyNjc0ZjU2ZDE1OTllNzA2NTU3NTdiZGZiZWEyZmFmNDQyZTI3YmNlYjMxOTkyYzY0NTExNTIwMzk3Mzk5Iiwic3R5bGVzIjpbXSwidGl0bGUiOiJRdWVzdGlvbiBhbnN3ZXJpbmcgYW5kIGNvbnRyb2wgcmV2aWV3IiwidmVyc2lvbiI6MX0
+```

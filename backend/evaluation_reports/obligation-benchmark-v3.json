@@ -1,0 +1,91 @@
+{
+  "benchmark": "Obligation graph benchmark v3 (held out)",
+  "documents": 5,
+  "predicted_obligations": 36,
+  "gold_obligations": 36,
+  "extraction": {
+    "matched": 36,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "field_accuracy": {
+      "modality": 1.0,
+      "action": 0.9444,
+      "actor": 1.0,
+      "deadline_hours": 0.7,
+      "exception": 1.0,
+      "deadline_text": null
+    },
+    "unmatched_gold": [],
+    "unmatched_predicted": []
+  },
+  "conflicts": {
+    "predicted": 4,
+    "gold": 4,
+    "true_positive": 4,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "missing": [],
+    "spurious": []
+  },
+  "edges": {
+    "predicted_total": 11,
+    "predicted_by_kind": {
+      "condition": 5,
+      "dependency": 4,
+      "exception": 2
+    },
+    "evaluated_kinds": [
+      "condition",
+      "dependency",
+      "exception"
+    ],
+    "gold": 13,
+    "true_positive": 9,
+    "precision": 0.8182,
+    "recall": 0.6923,
+    "f1": 0.75,
+    "by_kind": {
+      "condition": {
+        "gold": 7,
+        "predicted": 5,
+        "true_positive": 4,
+        "precision": 0.8,
+        "recall": 0.5714,
+        "f1": 0.6667
+      },
+      "dependency": {
+        "gold": 4,
+        "predicted": 4,
+        "true_positive": 3,
+        "precision": 0.75,
+        "recall": 0.75,
+        "f1": 0.75
+      },
+      "exception": {
+        "gold": 2,
+        "predicted": 2,
+        "true_positive": 2,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      }
+    },
+    "missing": [
+      "managers must approve access requests before the identity team provisions accounts. || the identity team must grant account access within 2 business days of approval. || dependency",
+      "the model owner may rely on existing evaluation evidence where the model architecture is unchanged. || the model owner may rely on existing evaluation evidence where the model architecture is unchanged. || condition",
+      "the payments team may retain backup copies where a litigation hold applies. || the payments team may retain backup copies where a litigation hold applies. || condition",
+      "the payments team may store card verification values where the acquirer requires it for dispute resolution. || the payments team may store card verification values where the acquirer requires it for dispute resolution. || condition"
+    ],
+    "spurious": [
+      "managers must approve access requests before the identity team provisions accounts. || managers must approve access requests before the identity team provisions accounts. || dependency",
+      "the security operations centre must not close a critical incident unless the root cause is documented. || the security operations centre must not close a critical incident unless the root cause is documented. || condition"
+    ]
+  },
+  "evidence_tests": {
+    "compiled": 36,
+    "coverage": 1.0,
+    "all_have_procedure": true
+  }
+}

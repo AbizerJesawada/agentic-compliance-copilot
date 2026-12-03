@@ -9,10 +9,9 @@ import {
   RefreshCw,
   Scale,
 } from "lucide-react";
-import { compareDocuments } from "@/lib/api";
+import { API_BASE_URL, apiFetch, compareDocuments, type Conflict } from "@/lib/api";
 import { ToastContainer, useToasts } from "@/components/Toast";
 
-const API_BASE_URL = "http://127.0.0.1:8000";
 
 type Document = {
   id: string;
@@ -24,7 +23,7 @@ export default function ComparePage() {
   const [documents, setDocuments] = useState<Document[]>([]);
   const [documentAId, setDocumentAId] = useState("");
   const [documentBId, setDocumentBId] = useState("");
-  const [conflicts, setConflicts] = useState<any[]>([]);
+  const [conflicts, setConflicts] = useState<Conflict[]>([]);
   const [comparisonMeta, setComparisonMeta] = useState<{
     document_a: string;
     document_b: string;
@@ -35,10 +34,8 @@ export default function ComparePage() {
   const { toasts, pushToast, dismissToast } = useToasts();
 
   async function loadDocuments() {
-    setIsLoading(true);
-    setError("");
     try {
-      const response = await fetch(`${API_BASE_URL}/documents`);
+      const response = await apiFetch(`${API_BASE_URL}/documents`);
       if (!response.ok) throw new Error("Could not load documents.");
       const data: { documents: Document[] } = await response.json();
       const indexed = (data.documents ?? []).filter(
@@ -59,7 +56,8 @@ export default function ComparePage() {
   }
 
   useEffect(() => {
-    void loadDocuments();
+    const timer = window.setTimeout(() => void loadDocuments(), 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   async function handleCompare() {
@@ -108,7 +106,7 @@ export default function ComparePage() {
         </div>
         <button
           type="button"
-          onClick={() => void loadDocuments()}
+          onClick={() => { setIsLoading(true); setError(""); void loadDocuments(); }}
           className="flex h-9 items-center gap-2 rounded-md border border-zinc-700 px-3 text-sm text-zinc-300 transition hover:bg-zinc-800"
         >
           <RefreshCw size={15} /> Refresh

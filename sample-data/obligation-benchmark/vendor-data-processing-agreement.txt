@@ -1,0 +1,13 @@
+Vendor Data Processing Agreement
+
+The Processor must notify the Controller within 24 hours of becoming aware of a personal data breach.
+
+The Processor must delete all personal data within 30 days after termination of this Agreement.
+
+The Processor may retain personal data where required by Union or Member State law.
+
+The Processor must assist the Controller with data protection impact assessments.
+
+The Processor must implement appropriate technical and organisational measures to protect personal data.
+
+The Processor must notify the Controller before engaging a sub-processor.

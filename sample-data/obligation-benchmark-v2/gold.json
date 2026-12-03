@@ -1,0 +1,360 @@
+{
+  "name": "Obligation graph benchmark v2 (held-out documents)",
+  "description": "Author-written held-out set with five documents that are different from benchmark v1 in domain, wording, and structure. Labels were written before running the extractor, and no extraction, conflict, or graph rule was changed after this file was created. It is a robustness check on new documents, not an independently annotated study.",
+  "documents": [
+    {"id": "cloud", "file": "cloud-security-standard.txt"},
+    {"id": "marketing", "file": "marketing-consent-guideline.txt"},
+    {"id": "vendor-risk", "file": "third-party-risk-policy.txt"},
+    {"id": "monitoring", "file": "employee-monitoring-notice.txt"},
+    {"id": "records", "file": "records-management-policy.txt"}
+  ],
+  "obligations": [
+    {
+      "document": "cloud",
+      "quote": "The Cloud Platform Owner must encrypt all customer data at rest using AES-256.",
+      "modality": "mandatory",
+      "action": "encrypt",
+      "actor_contains": "Cloud Platform Owner",
+      "deadline_hours": null,
+      "exception_contains": null
+    },
+    {
+      "document": "cloud",
+      "quote": "The Security Operations Centre must review cloud audit logs daily.",
+      "modality": "mandatory",
+      "action": "review",
+      "actor_contains": "Security Operations Centre",
+      "deadline_hours": 24.0,
+      "exception_contains": null
+    },
+    {
+      "document": "cloud",
+      "quote": "Administrators must not store access keys in source code repositories.",
+      "modality": "prohibited",
+      "action": "store",
+      "actor_contains": "Administrators",
+      "deadline_hours": null,
+      "exception_contains": null
+    },
+    {
+      "document": "cloud",
+      "quote": "The Cloud Platform Owner must rotate service credentials every 90 days.",
+      "modality": "mandatory",
+      "action": "rotate",
+      "actor_contains": "Cloud Platform Owner",
+      "deadline_hours": 2160.0,
+      "exception_contains": null
+    },
+    {
+      "document": "cloud",
+      "quote": "The Security Operations Centre must retain cloud audit logs for at least 12 months.",
+      "modality": "mandatory",
+      "action": "retain",
+      "actor_contains": "Security Operations Centre",
+      "deadline_hours": 8640.0,
+      "exception_contains": null
+    },
+    {
+      "document": "cloud",
+      "quote": "The Security Operations Centre must notify the supervisory authority within 48 hours of confirming a personal data breach.",
+      "modality": "mandatory",
+      "action": "notify",
+      "actor_contains": "Security Operations Centre",
+      "deadline_hours": 48.0,
+      "exception_contains": null
+    },
+    {
+      "document": "cloud",
+      "quote": "Enable access logging on every storage bucket.",
+      "modality": "mandatory",
+      "action": "enable",
+      "actor_contains": "Cloud engineers",
+      "deadline_hours": null,
+      "exception_contains": null
+    },
+    {
+      "document": "cloud",
+      "quote": "Tag every production resource with an owner.",
+      "modality": "mandatory",
+      "action": "tag",
+      "actor_contains": "Cloud engineers",
+      "deadline_hours": null,
+      "exception_contains": null
+    },
+    {
+      "document": "marketing",
+      "quote": "The Marketing Team must obtain explicit consent for all promotional email sent to data subjects.",
+      "modality": "mandatory",
+      "action": "obtain",
+      "actor_contains": "Marketing Team",
+      "deadline_hours": null,
+      "exception_contains": null
+    },
+    {
+      "document": "marketing",
+      "quote": "The Marketing Team must not use pre-ticked boxes to obtain consent.",
+      "modality": "prohibited",
+      "action": "use",
+      "actor_contains": "Marketing Team",
+      "deadline_hours": null,
+      "exception_contains": null
+    },
+    {
+      "document": "marketing",
+      "quote": "The Data Protection Officer must review the consent register annually.",
+      "modality": "mandatory",
+      "action": "review",
+      "actor_contains": "Data Protection Officer",
+      "deadline_hours": 8760.0,
+      "exception_contains": null
+    },
+    {
+      "document": "marketing",
+      "quote": "The Marketing Team must remove contact details within 30 days of a withdrawal of consent.",
+      "modality": "mandatory",
+      "action": "remove",
+      "actor_contains": "Marketing Team",
+      "deadline_hours": 720.0,
+      "exception_contains": null
+    },
+    {
+      "document": "marketing",
+      "quote": "The Marketing Team may rely on legitimate interests for business-to-business communications where local law permits.",
+      "modality": "permissive",
+      "action": "rely",
+      "actor_contains": "Marketing Team",
+      "deadline_hours": null,
+      "exception_contains": null
+    },
+    {
+      "document": "marketing",
+      "quote": "The Data Protection Officer must notify the supervisory authority within 72 hours of confirming a personal data breach.",
+      "modality": "mandatory",
+      "action": "notify",
+      "actor_contains": "Data Protection Officer",
+      "deadline_hours": 72.0,
+      "exception_contains": null
+    },
+    {
+      "document": "vendor-risk",
+      "quote": "The Procurement Team must document an onboarding checklist for every new supplier.",
+      "modality": "mandatory",
+      "action": "document",
+      "actor_contains": "Procurement Team",
+      "deadline_hours": null,
+      "exception_contains": null
+    },
+    {
+      "document": "vendor-risk",
+      "quote": "The Procurement Team must approve a new supplier before onboarding any new supplier.",
+      "modality": "mandatory",
+      "action": "approve",
+      "actor_contains": "Procurement Team",
+      "deadline_hours": null,
+      "exception_contains": null
+    },
+    {
+      "document": "vendor-risk",
+      "quote": "The Procurement Team must review critical suppliers every 6 months.",
+      "modality": "mandatory",
+      "action": "review",
+      "actor_contains": "Procurement Team",
+      "deadline_hours": 4320.0,
+      "exception_contains": null
+    },
+    {
+      "document": "vendor-risk",
+      "quote": "The Procurement Team must review critical suppliers every 12 months.",
+      "modality": "mandatory",
+      "action": "review",
+      "actor_contains": "Procurement Team",
+      "deadline_hours": 8640.0,
+      "exception_contains": null
+    },
+    {
+      "document": "vendor-risk",
+      "quote": "The Procurement Team must not approve a supplier that lacks a signed data processing agreement.",
+      "modality": "prohibited",
+      "action": "approve",
+      "actor_contains": "Procurement Team",
+      "deadline_hours": null,
+      "exception_contains": null
+    },
+    {
+      "document": "vendor-risk",
+      "quote": "The Procurement Team must not grant supplier portal access to external auditors.",
+      "modality": "prohibited",
+      "action": "grant",
+      "actor_contains": "Procurement Team",
+      "deadline_hours": null,
+      "exception_contains": null
+    },
+    {
+      "document": "vendor-risk",
+      "quote": "The Procurement Team may grant supplier portal access to external auditors where required by law.",
+      "modality": "permissive",
+      "action": "grant",
+      "actor_contains": "Procurement Team",
+      "deadline_hours": null,
+      "exception_contains": "law"
+    },
+    {
+      "document": "vendor-risk",
+      "quote": "The Procurement Team must keep supplier assessment records for at least 6 years.",
+      "modality": "mandatory",
+      "action": "keep",
+      "actor_contains": "Procurement Team",
+      "deadline_hours": 52560.0,
+      "exception_contains": null
+    },
+    {
+      "document": "vendor-risk",
+      "quote": "If a supplier suffers a data breach, the Third-Party Risk Manager must report it to the Procurement Team within 5 days.",
+      "modality": "mandatory",
+      "action": "report",
+      "actor_contains": "Third-Party Risk Manager",
+      "deadline_hours": 120.0,
+      "exception_contains": null
+    },
+    {
+      "document": "monitoring",
+      "quote": "The Human Resources Team must inform employees about monitoring before monitoring begins.",
+      "modality": "mandatory",
+      "action": "inform",
+      "actor_contains": "Human Resources Team",
+      "deadline_hours": null,
+      "exception_contains": null
+    },
+    {
+      "document": "monitoring",
+      "quote": "The Human Resources Team must not monitor private communications without a lawful basis.",
+      "modality": "prohibited",
+      "action": "monitor",
+      "actor_contains": "Human Resources Team",
+      "deadline_hours": null,
+      "exception_contains": null
+    },
+    {
+      "document": "monitoring",
+      "quote": "The IT Administrator must restrict access to monitoring records to authorised investigators.",
+      "modality": "mandatory",
+      "action": "restrict",
+      "actor_contains": "IT Administrator",
+      "deadline_hours": null,
+      "exception_contains": null
+    },
+    {
+      "document": "monitoring",
+      "quote": "The Data Protection Officer must review the monitoring impact assessment every 2 years.",
+      "modality": "mandatory",
+      "action": "review",
+      "actor_contains": "Data Protection Officer",
+      "deadline_hours": 17520.0,
+      "exception_contains": null
+    },
+    {
+      "document": "monitoring",
+      "quote": "The Human Resources Team must delete monitoring records within 90 days of collection unless a legal hold applies.",
+      "modality": "mandatory",
+      "action": "delete",
+      "actor_contains": "Human Resources Team",
+      "deadline_hours": 2160.0,
+      "exception_contains": "legal hold"
+    },
+    {
+      "document": "monitoring",
+      "quote": "The Human Resources Team should provide a monitoring notice in accessible format.",
+      "modality": "recommended",
+      "action": "provide",
+      "actor_contains": "Human Resources Team",
+      "deadline_hours": null,
+      "exception_contains": null
+    },
+    {
+      "document": "records",
+      "quote": "The Records Officer must destroy archived case files within 2 years of closure.",
+      "modality": "mandatory",
+      "action": "destroy",
+      "actor_contains": "Records Officer",
+      "deadline_hours": 17520.0,
+      "exception_contains": null
+    },
+    {
+      "document": "records",
+      "quote": "The Records Officer must obtain approval before destroying archived case files.",
+      "modality": "mandatory",
+      "action": "obtain",
+      "actor_contains": "Records Officer",
+      "deadline_hours": null,
+      "exception_contains": null
+    },
+    {
+      "document": "records",
+      "quote": "The Records Officer must review the retention schedule annually.",
+      "modality": "mandatory",
+      "action": "review",
+      "actor_contains": "Records Officer",
+      "deadline_hours": 8760.0,
+      "exception_contains": null
+    }
+  ],
+  "conflicts": [
+    {
+      "left": "The Security Operations Centre must notify the supervisory authority within 48 hours of confirming a personal data breach.",
+      "right": "The Data Protection Officer must notify the supervisory authority within 72 hours of confirming a personal data breach.",
+      "kind": "deadline"
+    },
+    {
+      "left": "The Procurement Team must review critical suppliers every 6 months.",
+      "right": "The Procurement Team must review critical suppliers every 12 months.",
+      "kind": "deadline"
+    },
+    {
+      "left": "The Procurement Team must not grant supplier portal access to external auditors.",
+      "right": "The Procurement Team may grant supplier portal access to external auditors where required by law.",
+      "kind": "modality"
+    }
+  ],
+  "edges": [
+    {
+      "source": "The Procurement Team must approve a new supplier before onboarding any new supplier.",
+      "target": "The Procurement Team must document an onboarding checklist for every new supplier.",
+      "kind": "dependency"
+    },
+    {
+      "source": "The Records Officer must obtain approval before destroying archived case files.",
+      "target": "The Records Officer must destroy archived case files within 2 years of closure.",
+      "kind": "dependency"
+    },
+    {
+      "source": "The Human Resources Team must inform employees about monitoring before monitoring begins.",
+      "target": "The Human Resources Team must inform employees about monitoring before monitoring begins.",
+      "kind": "dependency"
+    },
+    {
+      "source": "The Marketing Team must remove contact details within 30 days of a withdrawal of consent.",
+      "target": "Removal of marketing contact details is not required where a legal hold applies.",
+      "kind": "exception"
+    },
+    {
+      "source": "The Human Resources Team must delete monitoring records within 90 days of collection unless a legal hold applies.",
+      "target": "The Human Resources Team must delete monitoring records within 90 days of collection unless a legal hold applies.",
+      "kind": "exception"
+    },
+    {
+      "source": "If a supplier suffers a data breach, the Third-Party Risk Manager must report it to the Procurement Team within 5 days.",
+      "target": "If a supplier suffers a data breach, the Third-Party Risk Manager must report it to the Procurement Team within 5 days.",
+      "kind": "condition"
+    },
+    {
+      "source": "The Procurement Team may grant supplier portal access to external auditors where required by law.",
+      "target": "The Procurement Team may grant supplier portal access to external auditors where required by law.",
+      "kind": "condition"
+    },
+    {
+      "source": "The Marketing Team may rely on legitimate interests for business-to-business communications where local law permits.",
+      "target": "The Marketing Team may rely on legitimate interests for business-to-business communications where local law permits.",
+      "kind": "condition"
+    }
+  ]
+}

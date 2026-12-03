@@ -1,0 +1,79 @@
+{
+  "benchmark": "ContractNLI retrieval research",
+  "split": "test",
+  "elapsed_seconds": 127.1,
+  "methods": {
+    "lexical": {
+      "span_recall_at_k": 0.3586,
+      "any_gold_at_k": 0.3659,
+      "mrr_at_k": 0.2648,
+      "cases": 2091
+    },
+    "weighted": {
+      "span_recall_at_k": 0.4364,
+      "any_gold_at_k": 0.4295,
+      "mrr_at_k": 0.3257,
+      "cases": 2091
+    },
+    "bm25": {
+      "span_recall_at_k": 0.3894,
+      "any_gold_at_k": 0.3735,
+      "mrr_at_k": 0.2727,
+      "cases": 2091
+    },
+    "rrf_lexical_bm25": {
+      "span_recall_at_k": 0.3873,
+      "any_gold_at_k": 0.384,
+      "mrr_at_k": 0.2757,
+      "cases": 2091
+    },
+    "weighted_context": {
+      "span_recall_at_k": 0.3827,
+      "any_gold_at_k": 0.3467,
+      "mrr_at_k": 0.2094,
+      "cases": 2091
+    },
+    "weighted_decompose_sum": {
+      "span_recall_at_k": 0.4255,
+      "any_gold_at_k": 0.4228,
+      "mrr_at_k": 0.3201,
+      "cases": 2091
+    },
+    "weighted_decompose_max": {
+      "span_recall_at_k": 0.4189,
+      "any_gold_at_k": 0.4151,
+      "mrr_at_k": 0.3068,
+      "cases": 2091
+    },
+    "weighted_evidence": {
+      "span_recall_at_k": 0.3669,
+      "any_gold_at_k": 0.3735,
+      "mrr_at_k": 0.2853,
+      "cases": 2091
+    },
+    "hybrid_v2": {
+      "span_recall_at_k": 0.4351,
+      "any_gold_at_k": 0.4223,
+      "mrr_at_k": 0.3244,
+      "cases": 2091
+    },
+    "dense": {
+      "span_recall_at_k": 0.3502,
+      "any_gold_at_k": 0.3525,
+      "mrr_at_k": 0.2418,
+      "cases": 2091
+    },
+    "rrf_all": {
+      "span_recall_at_k": 0.4147,
+      "any_gold_at_k": 0.4075,
+      "mrr_at_k": 0.298,
+      "cases": 2091
+    },
+    "production_fusion": {
+      "span_recall_at_k": 0.4293,
+      "any_gold_at_k": 0.4189,
+      "mrr_at_k": 0.303,
+      "cases": 2091
+    }
+  }
+}

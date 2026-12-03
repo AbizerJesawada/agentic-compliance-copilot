@@ -4,28 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import ChatSidebar from "@/components/ChatSidebar";
 import ChatMessages from "@/components/ChatMessages";
 import ChatInput from "@/components/ChatInput";
-import DetailsPanel from "@/components/DetailsPanel";
-import { API_BASE_URL } from "@/lib/api";
-
-type Source = {
-  chunk_id: string;
-  source_path: string;
-  chunk_index: number;
-  distance: number;
-};
-
-type AssistantResult = {
-  answer?: string;
-  confidence?: string;
-  sources?: Source[];
-  risk_level?: string;
-  risk_score?: number;
-  risk_summary?: string;
-  additional_controls?: Array<{
-    control_name: string;
-    recommendation: string;
-  }>;
-};
+import DetailsPanel, { type AssistantResult } from "@/components/DetailsPanel";
+import { HealthStatus } from "@/components/HealthStatus";
+import { API_BASE_URL, apiFetch } from "@/lib/api";
 
 type ConversationSession = {
   session_id: string;
@@ -118,7 +99,7 @@ export default function Home() {
     setHistoryError("");
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_BASE_URL}/documents/assistant/sessions`
       );
 
@@ -161,7 +142,7 @@ export default function Home() {
     setFeedbackStatus("");
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_BASE_URL}/documents/assistant/sessions/${sessionToOpen.session_id}`
       );
 
@@ -222,7 +203,7 @@ export default function Home() {
     ]);
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_BASE_URL}/documents/assistant/query`,
         {
           method: "POST",
@@ -281,7 +262,7 @@ export default function Home() {
     setFeedbackStatus("Saving feedback...");
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_BASE_URL}/documents/assistant/feedback`,
         {
           method: "POST",
@@ -322,21 +303,18 @@ export default function Home() {
         />
 
         <section className="flex min-w-0 flex-col">
-          <header className="flex min-h-16 items-center justify-between border-b border-zinc-800 px-5">
-            <div>
-              <h1 className="text-base font-semibold">
+          <header className="flex min-h-16 items-center justify-between gap-3 border-b border-zinc-800 px-5">
+            <div className="min-w-0">
+              <h1 className="truncate text-base font-semibold">
                 Compliance review workspace
               </h1>
 
-              <p className="mt-1 text-xs text-zinc-500">
+              <p className="mt-1 truncate text-xs text-zinc-500">
                 Grounded answers, risk analysis, and control discovery
               </p>
             </div>
 
-            <div className="flex items-center gap-2 text-xs text-teal-300">
-              <span className="size-2 rounded-full bg-teal-400" />
-              Backend connected
-            </div>
+            <HealthStatus />
           </header>
 
           <ChatMessages

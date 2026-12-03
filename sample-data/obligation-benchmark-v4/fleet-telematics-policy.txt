@@ -1,0 +1,9 @@
+Fleet Telematics Policy
+
+The Fleet Manager must review driver location records every week.
+The Fleet Manager must delete telematics data within 90 days of collection.
+The Fleet Manager must not share driver location data with insurers without driver consent.
+The Fleet Manager must share driver location data with insurers only where a claim is open.
+The Fleet Manager must notify drivers before activating telematics in a vehicle.
+The Fleet Manager may retain telematics data where a safety investigation is open.
+The Fleet Manager must review the telematics retention schedule annually.

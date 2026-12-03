@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useRef, useState, DragEvent } from "react";
+import { API_BASE_URL, apiFetch, errorDetail } from "@/lib/api";
 import {
   AlertCircle,
   CheckCircle2,
@@ -10,7 +11,6 @@ import {
   X,
 } from "lucide-react";
 
-const API_BASE_URL = "http://127.0.0.1:8000";
 const ALLOWED_TYPES = [".pdf", ".docx", ".txt", ".csv"];
 
 type UploadResult = {
@@ -39,7 +39,7 @@ export default function UploadPage() {
 
   function isValidFile(file: File) {
     const ext = "." + file.name.split(".").pop()?.toLowerCase();
-    return ALLOWED_TYPES.includes(ext as any);
+    return ALLOWED_TYPES.includes(ext);
   }
 
   function handleDragOver(event: DragEvent) {
@@ -89,15 +89,13 @@ export default function UploadPage() {
     formData.append("file", file);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/documents/upload`, {
+      const response = await apiFetch(`${API_BASE_URL}/documents/upload`, {
         method: "POST",
         body: formData,
       });
 
       if (!response.ok) {
-        const detail = await response.json().catch(() => ({}));
-
-        throw new Error((detail as any).detail || "Upload failed.");
+        throw new Error(await errorDetail(response, "Upload failed."));
       }
 
       const data: UploadResult = await response.json();

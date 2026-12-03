@@ -1,15 +1,40 @@
 services:
-  postgres:
-    image: postgres:16
-    container_name: compliance_postgres
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: compliance_copilot
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    env_file:
+      - ${COMPLIANCE_BACKEND_ENV_FILE:-backend/.env}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${COMPLIANCE_API_PORT:-8000}:8000"
+    environment:
+      COMPLIANCE_CORS_ORIGINS: ${COMPLIANCE_CORS_ORIGINS:-http://localhost:${COMPLIANCE_WEB_PORT:-3000},http://127.0.0.1:${COMPLIANCE_WEB_PORT:-3000}}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - workspace_data:/workspace/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+  monitor-worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["python", "-m", "app.monitor_worker"]
+    restart: unless-stopped
+    volumes:
+      - workspace_data:/workspace/data
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${COMPLIANCE_PUBLIC_API_URL:-http://127.0.0.1:${COMPLIANCE_API_PORT:-8000}}
+    ports:
+      - "127.0.0.1:${COMPLIANCE_WEB_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
 
 volumes:
-  postgres_data:
+  workspace_data:

@@ -1,8 +1,12 @@
 from pathlib import Path
 import csv
+from zipfile import ZipFile
 
 from docx import Document
 import fitz
+
+MAX_PDF_PAGES = 100
+MAX_DOCX_EXPANDED_BYTES = 40 * 1024 * 1024
 
 
 
@@ -41,18 +45,16 @@ def extract_text_from_csv(file_path: Path) -> str:
 
 
 def extract_text_from_pdf(file_path: Path) -> str:
-    document=fitz.open(file_path)
-    pages_text = []
-
-    for page in document:
-        text = page.get_text("text")
-        pages_text.append(text)
-    document.close()
-
-    return "\n\n".join(pages_text)
+    with fitz.open(file_path) as document:
+        if len(document) > MAX_PDF_PAGES:
+            raise ValueError("PDF exceeds the page limit.")
+        return "\n\n".join(page.get_text("text") for page in document)
 
 
 def extract_text_from_docx(file_path: Path) -> str:
+    with ZipFile(file_path) as archive:
+        if sum(entry.file_size for entry in archive.infolist()) > MAX_DOCX_EXPANDED_BYTES:
+            raise ValueError("DOCX exceeds the expanded file size limit.")
     document = Document(str(file_path))
     paragraphs = []
 

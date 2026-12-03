@@ -1,11 +1,15 @@
 import json
+import logging
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
 from app.services.langchain_rag import generate_risk_summary
 from app.services.risk_analyzer import analyze_compliance_risk
-from app.services.vector_store import search_similar_chunks
+from app.services.hybrid_retriever import hybrid_search
+
+
+logger = logging.getLogger(__name__)
 
 
 class RiskGraphState(TypedDict):
@@ -22,7 +26,7 @@ class RiskGraphState(TypedDict):
 
 
 def retrieve_context_node(state: RiskGraphState) -> RiskGraphState:
-    search_result = search_similar_chunks(
+    search_result = hybrid_search(
         query=state["query"],
         top_k=state["top_k"],
     )
@@ -71,10 +75,11 @@ def generate_summary_node(state: RiskGraphState) -> RiskGraphState:
             "llm_error": None,
         }
     except Exception as error:
+        logger.warning("Risk summary generation failed (%s)", type(error).__name__)
         return {
             **state,
             "risk_summary": None,
-            "llm_error": str(error),
+            "llm_error": "Risk summary generation failed.",
         }
 
 

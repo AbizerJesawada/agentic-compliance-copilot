@@ -25,8 +25,6 @@ export default function AuditLogPage() {
   const [error, setError] = useState("");
 
   async function loadEntries() {
-    setIsLoading(true);
-    setError("");
     try {
       const data = await getAuditLog(200);
       setEntries(data.entries);
@@ -40,7 +38,8 @@ export default function AuditLogPage() {
   }
 
   useEffect(() => {
-    void loadEntries();
+    const timer = window.setTimeout(() => void loadEntries(), 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   return (
@@ -54,7 +53,7 @@ export default function AuditLogPage() {
         </div>
         <button
           type="button"
-          onClick={() => void loadEntries()}
+          onClick={() => { setIsLoading(true); setError(""); void loadEntries(); }}
           className="flex h-9 items-center gap-2 rounded-md border border-zinc-700 px-3 text-sm text-zinc-300 transition hover:bg-zinc-800"
         >
           <RefreshCw size={15} /> Refresh

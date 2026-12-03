@@ -1,0 +1,83 @@
+{
+  "benchmark": "Obligation graph benchmark v3 (held out)",
+  "documents": 5,
+  "predicted_obligations": 36,
+  "gold_obligations": 36,
+  "extraction": {
+    "matched": 36,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "field_accuracy": {
+      "modality": 1.0,
+      "action": 1.0,
+      "actor": 1.0,
+      "deadline_hours": 1.0,
+      "exception": 1.0,
+      "deadline_text": null
+    },
+    "unmatched_gold": [],
+    "unmatched_predicted": []
+  },
+  "conflicts": {
+    "predicted": 4,
+    "gold": 4,
+    "true_positive": 4,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "missing": [],
+    "spurious": []
+  },
+  "edges": {
+    "predicted_total": 13,
+    "predicted_by_kind": {
+      "condition": 7,
+      "dependency": 4,
+      "exception": 2
+    },
+    "evaluated_kinds": [
+      "condition",
+      "dependency",
+      "exception"
+    ],
+    "gold": 13,
+    "true_positive": 13,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "by_kind": {
+      "condition": {
+        "gold": 7,
+        "predicted": 7,
+        "true_positive": 7,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "dependency": {
+        "gold": 4,
+        "predicted": 4,
+        "true_positive": 4,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "exception": {
+        "gold": 2,
+        "predicted": 2,
+        "true_positive": 2,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      }
+    },
+    "missing": [],
+    "spurious": []
+  },
+  "evidence_tests": {
+    "compiled": 36,
+    "coverage": 1.0,
+    "all_have_procedure": true
+  }
+}

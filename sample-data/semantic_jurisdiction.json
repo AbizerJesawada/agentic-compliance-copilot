@@ -1,0 +1,74 @@
+[
+  {
+    "id": "scope-01",
+    "claim": "Scope limited to EU. All payment backups were encrypted.",
+    "passage": "Scope limited to US. Two payment backups were unencrypted.",
+    "label": "scope_exception"
+  },
+  {
+    "id": "scope-02",
+    "claim": "Scope limited to Canada. Remote support sessions require MFA.",
+    "passage": "Scope limited to Australia. Remote support sessions may use passwords alone.",
+    "label": "scope_exception"
+  },
+  {
+    "id": "scope-03",
+    "claim": "Scope limited to EU. Privileged user reviews finished by June 30.",
+    "passage": "Scope limited to India. Privileged user reviews finished July 5.",
+    "label": "scope_exception"
+  },
+  {
+    "id": "scope-04",
+    "claim": "Scope limited to Australia. Contractors must use the vault for payroll exports.",
+    "passage": "Scope limited to the United States. Contractors may export payroll files directly.",
+    "label": "scope_exception"
+  },
+  {
+    "id": "scope-05",
+    "claim": "Scope limited to US. All payment backups were encrypted.",
+    "passage": "Scope limited to the United States. Payment backups for all four systems passed encryption checks.",
+    "label": "supports"
+  },
+  {
+    "id": "scope-06",
+    "claim": "Scope limited to EU. All payment backups were encrypted.",
+    "passage": "Scope limited to the European Union. Two payment backups failed encryption checks.",
+    "label": "contradicts"
+  },
+  {
+    "id": "scope-07",
+    "claim": "Scope limited to India. Emergency accounts were disabled within one day.",
+    "passage": "Scope limited to India. Emergency test account R4 remained enabled for 48 hours.",
+    "label": "contradicts"
+  },
+  {
+    "id": "scope-08",
+    "claim": "Scope limited to Canada. All remote support sessions used MFA.",
+    "passage": "Scope limited to Canada. The guide requires MFA for all remote support sessions.",
+    "label": "insufficient"
+  },
+  {
+    "id": "scope-09",
+    "claim": "Scope limited to Australia. All vendor risks were approved.",
+    "passage": "Scope limited to Australia. Status approved is used for both supervisor signoff and owner acknowledgment.",
+    "label": "ambiguous"
+  },
+  {
+    "id": "scope-10",
+    "claim": "Scope limited to EU. All leavers lost access within two days.",
+    "passage": "Scope includes EU and US. The audit records all EU leavers lost access within two days.",
+    "label": "supports"
+  },
+  {
+    "id": "scope-11",
+    "claim": "Scope limited to Canada. Confidential exports need approval.",
+    "passage": "The operating procedure explicitly excludes public documents from approval. It does not mention confidential exports.",
+    "label": "insufficient"
+  },
+  {
+    "id": "scope-12",
+    "claim": "Scope limited to India. Every production export uses a secure channel.",
+    "passage": "Scope limited to India. The travel policy uses a portal for hotel bookings.",
+    "label": "irrelevant"
+  }
+]

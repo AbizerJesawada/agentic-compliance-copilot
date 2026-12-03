@@ -1,108 +1,288 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutDashboard, LogOut } from "lucide-react";
+import {
+  ChevronDown,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  ShieldCheck,
+  X,
+} from "lucide-react";
+import { getStoredUser } from "@/lib/api";
+import { HealthStatus } from "@/components/HealthStatus";
+import { cx } from "@/components/ui";
 
-type StoredUser = {
-  username: string;
-  role: string;
-} | null;
+type NavItem = { href: string; label: string; description?: string };
+
+const primary: NavItem[] = [
+  { href: "/", label: "Chat" },
+  { href: "/dashboard", label: "Dashboard" },
+  { href: "/documents", label: "Documents" },
+  { href: "/obligations", label: "Obligations" },
+  { href: "/agent", label: "Evidence agent" },
+];
+
+const groups: { label: string; items: NavItem[] }[] = [
+  {
+    label: "Analyse",
+    items: [
+      { href: "/compare", label: "Compare documents" },
+      { href: "/change-impact", label: "Change impact" },
+      { href: "/gap-analysis", label: "Gap analysis" },
+      { href: "/investigations", label: "Evidence investigations" },
+    ],
+  },
+  {
+    label: "Operate",
+    items: [
+      { href: "/controls", label: "Controls" },
+      { href: "/control-monitoring", label: "Control monitoring" },
+      { href: "/evaluation", label: "Evaluation" },
+      { href: "/audit", label: "Audit trail" },
+      { href: "/upload", label: "Upload documents" },
+    ],
+  },
+];
+
+function subscribeToUser(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener("compliance-login", callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener("compliance-login", callback);
+  };
+}
+
+function isActive(pathname: string, href: string) {
+  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+}
 
 export function NavBar() {
   const router = useRouter();
   const pathname = usePathname();
-  const [user, setUser] = useState<StoredUser>(null);
+  const snapshot = useSyncExternalStore(
+    subscribeToUser,
+    () => localStorage.getItem("cc_user"),
+    () => null,
+  );
+  const user = snapshot ? getStoredUser() : null;
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement>(null);
+
+  function closeMenus() {
+    setMoreOpen(false);
+    setMobileOpen(false);
+  }
 
   useEffect(() => {
-    const storedUser = localStorage.getItem("cc_user");
-    if (storedUser) {
-      try {
-        setUser(JSON.parse(storedUser));
-        return;
-      } catch {
-        localStorage.removeItem("cc_user");
-      }
+    if (!moreOpen) return;
+    function onPointer(event: MouseEvent) {
+      if (!moreRef.current?.contains(event.target as Node)) setMoreOpen(false);
     }
-    setUser(null);
-  }, [pathname]);
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setMoreOpen(false);
+    }
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [moreOpen]);
 
   function handleLogout() {
     localStorage.removeItem("cc_token");
     localStorage.removeItem("cc_user");
-    setUser(null);
+    window.dispatchEvent(new Event("compliance-login"));
     router.push("/login");
   }
 
-  const navLinks = [
-    { href: "/", label: "Chat" },
-    { href: "/dashboard", label: "Dashboard" },
-    { href: "/upload", label: "Upload" },
-    { href: "/documents", label: "Documents" },
-    { href: "/compare", label: "Compare" },
-    { href: "/gap-analysis", label: "Gap Analysis" },
-    { href: "/controls", label: "Controls" },
-    { href: "/evaluation", label: "Evaluation" },
-    { href: "/audit", label: "Audit" },
-  ];
+  const linkClass = (href: string) =>
+    cx(
+      "rounded-lg px-3 py-1.5 text-sm transition",
+      isActive(pathname, href)
+        ? "bg-zinc-800 font-medium text-zinc-100"
+        : "text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-100",
+    );
+
+  const anyGroupActive = groups.some((group) =>
+    group.items.some((item) => isActive(pathname, item.href)),
+  );
 
   return (
-    <nav className="flex h-14 items-center justify-between border-b border-zinc-800 bg-zinc-950 px-6">
-      <div className="flex items-center gap-6">
-        <Link href="/" className="flex items-center gap-2">
-          <div className="grid size-8 place-items-center rounded-md bg-teal-400 text-sm font-bold text-zinc-950">
-            CC
-          </div>
-
-          <span className="text-sm font-semibold">
+    <nav className="sticky top-0 z-40 border-b border-zinc-800 bg-zinc-950/95 backdrop-blur">
+      <div className="mx-auto flex min-h-14 max-w-[1600px] items-center gap-3 px-3 sm:px-6">
+        <Link href="/" className="flex shrink-0 items-center gap-2" onClick={closeMenus}>
+          <span className="grid size-8 place-items-center rounded-lg bg-teal-400 text-zinc-950">
+            <ShieldCheck size={18} />
+          </span>
+          <span className="hidden text-sm font-semibold sm:inline">
             Compliance Copilot
           </span>
         </Link>
 
-        <div className="flex items-center gap-1">
-          {navLinks.map((link) => (
+        <div className="hidden min-w-0 flex-1 items-center gap-1 lg:flex">
+          {primary.map((item) => (
             <Link
-              key={link.href}
-              href={link.href}
-              className="rounded-md px-3 py-1.5 text-sm text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+              key={item.href}
+              href={item.href}
+              className={linkClass(item.href)}
+              onClick={closeMenus}
             >
-              {link.label}
+              {item.label}
             </Link>
           ))}
-        </div>
-      </div>
 
-      <div className="flex items-center gap-3">
-        {user ? (
-          <>
-            <Link
-              href="/dashboard"
-              className="flex items-center gap-2 rounded-md border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300 transition hover:bg-zinc-800"
-            >
-              <LayoutDashboard size={14} />
-              {user.username}
-              <span className="rounded bg-teal-950 px-1.5 py-0.5 text-[10px] uppercase text-teal-300">
-                {user.role}
-              </span>
-            </Link>
+          <div className="relative" ref={moreRef}>
             <button
               type="button"
-              onClick={handleLogout}
-              className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs text-zinc-400 transition hover:bg-zinc-800 hover:text-rose-300"
+              onClick={() => setMoreOpen((open) => !open)}
+              aria-expanded={moreOpen}
+              aria-haspopup="true"
+              className={cx(
+                "flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm transition",
+                anyGroupActive
+                  ? "bg-zinc-800 font-medium text-zinc-100"
+                  : "text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-100",
+              )}
             >
-              <LogOut size={14} /> Sign out
+              More
+              <ChevronDown
+                size={14}
+                className={cx("transition", moreOpen && "rotate-180")}
+              />
             </button>
-          </>
-        ) : (
-          <Link
-            href="/login"
-            className="rounded-md border border-zinc-700 px-3 py-1.5 text-sm text-zinc-300 transition hover:bg-zinc-800"
-          >
-            Sign in
-          </Link>
-        )}
+
+            {moreOpen && (
+              <div className="absolute left-0 top-full mt-2 w-72 rounded-xl border border-zinc-800 bg-zinc-900 p-2 shadow-xl">
+                {groups.map((group) => (
+                  <div key={group.label} className="py-1">
+                    <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                      {group.label}
+                    </p>
+                    {group.items.map((item) => (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={closeMenus}
+                        className={cx(
+                          "block rounded-md px-2 py-1.5 text-sm",
+                          isActive(pathname, item.href)
+                            ? "bg-zinc-800 text-zinc-100"
+                            : "text-zinc-300 hover:bg-zinc-800",
+                        )}
+                      >
+                        {item.label}
+                      </Link>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="ml-auto hidden items-center gap-2 md:flex">
+          <HealthStatus />
+          {user ? (
+            <>
+              <Link
+                href="/dashboard"
+                className="flex items-center gap-2 rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300 transition hover:bg-zinc-800"
+              >
+                <LayoutDashboard size={14} />
+                <span className="max-w-24 truncate">{user.username}</span>
+                <span className="rounded bg-teal-950 px-1.5 py-0.5 text-[10px] uppercase text-teal-300">
+                  {user.role}
+                </span>
+              </Link>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-zinc-400 transition hover:bg-zinc-800 hover:text-rose-300"
+              >
+                <LogOut size={14} /> Sign out
+              </button>
+            </>
+          ) : (
+            <Link
+              href="/login"
+              className="rounded-lg border border-zinc-700 px-3 py-1.5 text-sm text-zinc-300 transition hover:bg-zinc-800"
+            >
+              Sign in
+            </Link>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setMobileOpen((open) => !open)}
+          aria-expanded={mobileOpen}
+          aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
+          className="ml-auto rounded-lg border border-zinc-700 p-2 text-zinc-300 lg:hidden"
+        >
+          {mobileOpen ? <X size={18} /> : <Menu size={18} />}
+        </button>
       </div>
+
+      {mobileOpen && (
+        <div className="max-h-[75vh] overflow-y-auto border-t border-zinc-800 px-3 py-3 lg:hidden">
+          <div className="flex flex-wrap gap-1">
+            {primary.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={linkClass(item.href)}
+                onClick={closeMenus}
+              >
+                {item.label}
+              </Link>
+            ))}
+          </div>
+          {groups.map((group) => (
+            <div key={group.label} className="mt-3">
+              <p className="px-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                {group.label}
+              </p>
+              <div className="mt-1 flex flex-wrap gap-1">
+                {group.items.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={linkClass(item.href)}
+                    onClick={closeMenus}
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          ))}
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-zinc-800 pt-3">
+            <HealthStatus />
+            {user ? (
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300"
+              >
+                Sign out {user.username}
+              </button>
+            ) : (
+              <Link
+                href="/login"
+                className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300"
+              >
+                Sign in
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
     </nav>
   );
 }

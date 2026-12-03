@@ -1,0 +1,11 @@
+Third-Party Risk Policy
+
+The Procurement Team must document an onboarding checklist for every new supplier.
+The Procurement Team must approve a new supplier before onboarding any new supplier.
+The Procurement Team must review critical suppliers every 6 months.
+The Procurement Team must review critical suppliers every 12 months.
+The Procurement Team must not approve a supplier that lacks a signed data processing agreement.
+The Procurement Team must not grant supplier portal access to external auditors.
+The Procurement Team may grant supplier portal access to external auditors where required by law.
+The Procurement Team must keep supplier assessment records for at least 6 years.
+If a supplier suffers a data breach, the Third-Party Risk Manager must report it to the Procurement Team within 5 days.

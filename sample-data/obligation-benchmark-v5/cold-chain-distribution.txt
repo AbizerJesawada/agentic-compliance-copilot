@@ -1,0 +1,8 @@
+Cold Chain Distribution Policy
+
+The Warehouse Operator must check the temperature data logger every hour during transit.
+The Quality Lead must review cold-chain excursion reports every week.
+The Warehouse Operator must not release vaccine pallets when the data logger shows an excursion.
+The Warehouse Operator must release vaccine pallets only after the Quality Lead has cleared the excursion.
+The Quality Lead must retain temperature logs for 3 years.
+The Quality Lead must destroy temperature logs within 1 year of closure unless a product recall is open.

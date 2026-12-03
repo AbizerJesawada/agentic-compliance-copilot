@@ -1,0 +1,51 @@
+{
+  "name": "Obligation graph benchmark v5 (held out)",
+  "description": "Three documents in domains not used by v1-v4 (university student records, municipal permit processing, cold-chain distribution). Written after the v4 fixes and run once before any further rule change. Includes the natural constructions exercised earlier (every hour/week/month/year, for N years, within N days/months of an event, plain where, must not + verb, only after, a before-clause whose verb differs from the duty) plus five near-miss pairs that must not be reported as conflicts.",
+  "documents": [
+    {"id": "university", "file": "university-student-records.txt"},
+    {"id": "permits", "file": "municipal-permit-processing.txt"},
+    {"id": "coldchain", "file": "cold-chain-distribution.txt"}
+  ],
+  "obligations": [
+    {"quote": "The Registrar must review the student records retention schedule every year.", "modality": "mandatory", "action": "review", "actor_contains": "Registrar", "deadline_hours": 8760.0},
+    {"quote": "The Registrar must retain degree certificates for 60 years.", "modality": "mandatory", "action": "retain", "actor_contains": "Registrar", "deadline_hours": 525600.0},
+    {"quote": "The Registrar must not disclose student disciplinary records to third-party employers without the student's written consent.", "modality": "prohibited", "action": "disclose", "actor_contains": "Registrar"},
+    {"quote": "The Registrar must disclose student disciplinary records to third-party employers where the student consents.", "modality": "mandatory", "action": "disclose", "actor_contains": "Registrar"},
+    {"quote": "The Examinations Office must publish anonymised results within 20 days of the examination board.", "modality": "mandatory", "action": "publish", "actor_contains": "Examinations Office", "deadline_hours": 480.0},
+    {"quote": "The Examinations Office must publish anonymised results within 10 days of the examination board.", "modality": "mandatory", "action": "publish", "actor_contains": "Examinations Office", "deadline_hours": 240.0},
+    {"quote": "The Examinations Office must archive examination scripts for 5 years.", "modality": "mandatory", "action": "archive", "actor_contains": "Examinations Office", "deadline_hours": 43800.0},
+    {"quote": "The Examinations Office must notify candidates of a grade appeal outcome within 5 days of the hearing.", "modality": "mandatory", "action": "notify", "actor_contains": "Examinations Office", "deadline_hours": 120.0},
+
+    {"quote": "The Permit Officer must acknowledge every permit application within 3 days of receipt.", "modality": "mandatory", "action": "acknowledge", "actor_contains": "Permit Officer", "deadline_hours": 72.0},
+    {"quote": "The Permit Officer must review the site inspection report every month.", "modality": "mandatory", "action": "review", "actor_contains": "Permit Officer", "deadline_hours": 720.0},
+    {"quote": "The Permit Officer must not approve a permit application without a completed fire safety assessment.", "modality": "prohibited", "action": "approve", "actor_contains": "Permit Officer"},
+    {"quote": "The Permit Officer must approve every permit application that meets the published criteria.", "modality": "mandatory", "action": "approve", "actor_contains": "Permit Officer"},
+    {"quote": "The Permit Officer must retain site photographs for 2 years.", "modality": "mandatory", "action": "retain", "actor_contains": "Permit Officer", "deadline_hours": 17520.0},
+    {"quote": "The Permit Officer must destroy site photographs within 6 months of the decision.", "modality": "mandatory", "action": "destroy", "actor_contains": "Permit Officer", "deadline_hours": 4320.0},
+    {"quote": "The Permit Officer must report suspected fraud to the Audit Team within 24 hours of detection.", "modality": "mandatory", "action": "report", "actor_contains": "Permit Officer", "deadline_hours": 24.0},
+    {"quote": "The Permit Officer may disclose applicant contact details to the emergency services where there is an immediate risk.", "modality": "permissive", "action": "disclose", "actor_contains": "Permit Officer"},
+    {"quote": "The Permit Officer must not disclose applicant contact details to commercial mailing lists.", "modality": "prohibited", "action": "disclose", "actor_contains": "Permit Officer"},
+    {"quote": "The Permit Officer must obtain approval from the Audit Team before destroying superseded permit files.", "modality": "mandatory", "action": "obtain", "actor_contains": "Permit Officer"},
+    {"quote": "The Permit Officer must destroy superseded permit files within 30 days of the decision.", "modality": "mandatory", "action": "destroy", "actor_contains": "Permit Officer", "deadline_hours": 720.0},
+
+    {"quote": "The Warehouse Operator must check the temperature data logger every hour during transit.", "modality": "mandatory", "action": "check", "actor_contains": "Warehouse Operator", "deadline_hours": 1.0},
+    {"quote": "The Quality Lead must review cold-chain excursion reports every week.", "modality": "mandatory", "action": "review", "actor_contains": "Quality Lead", "deadline_hours": 168.0},
+    {"quote": "The Warehouse Operator must not release vaccine pallets when the data logger shows an excursion.", "modality": "prohibited", "action": "release", "actor_contains": "Warehouse Operator"},
+    {"quote": "The Warehouse Operator must release vaccine pallets only after the Quality Lead has cleared the excursion.", "modality": "mandatory", "action": "release", "actor_contains": "Warehouse Operator"},
+    {"quote": "The Quality Lead must retain temperature logs for 3 years.", "modality": "mandatory", "action": "retain", "actor_contains": "Quality Lead", "deadline_hours": 26280.0},
+    {"quote": "The Quality Lead must destroy temperature logs within 1 year of closure unless a product recall is open.", "modality": "mandatory", "action": "destroy", "actor_contains": "Quality Lead", "deadline_hours": 8760.0, "exception_contains": "product recall"}
+  ],
+  "conflicts": [
+    {"left": "The Examinations Office must publish anonymised results within 20 days of the examination board.", "right": "The Examinations Office must publish anonymised results within 10 days of the examination board.", "kind": "deadline"},
+    {"left": "The Permit Officer must retain site photographs for 2 years.", "right": "The Permit Officer must destroy site photographs within 6 months of the decision.", "kind": "deadline"},
+    {"left": "The Quality Lead must retain temperature logs for 3 years.", "right": "The Quality Lead must destroy temperature logs within 1 year of closure unless a product recall is open.", "kind": "deadline"}
+  ],
+  "edges": [
+    {"source": "The Registrar must disclose student disciplinary records to third-party employers where the student consents.", "target": "The Registrar must disclose student disciplinary records to third-party employers where the student consents.", "kind": "condition"},
+    {"source": "The Permit Officer may disclose applicant contact details to the emergency services where there is an immediate risk.", "target": "The Permit Officer may disclose applicant contact details to the emergency services where there is an immediate risk.", "kind": "condition"},
+    {"source": "The Permit Officer must obtain approval from the Audit Team before destroying superseded permit files.", "target": "The Permit Officer must destroy superseded permit files within 30 days of the decision.", "kind": "dependency"},
+    {"source": "The Warehouse Operator must not release vaccine pallets when the data logger shows an excursion.", "target": "The Warehouse Operator must not release vaccine pallets when the data logger shows an excursion.", "kind": "condition"},
+    {"source": "The Warehouse Operator must release vaccine pallets only after the Quality Lead has cleared the excursion.", "target": "The Warehouse Operator must release vaccine pallets only after the Quality Lead has cleared the excursion.", "kind": "condition"},
+    {"source": "The Quality Lead must destroy temperature logs within 1 year of closure unless a product recall is open.", "target": "The Quality Lead must destroy temperature logs within 1 year of closure unless a product recall is open.", "kind": "exception"}
+  ]
+}

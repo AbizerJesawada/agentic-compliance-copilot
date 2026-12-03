@@ -23,6 +23,7 @@ type GapAnalysisResponse = {
   total_requirements: number;
   present_count: number;
   missing_count: number;
+  needs_review_count: number;
   results: GapResult[];
 };
 
@@ -123,13 +124,13 @@ export default function GapAnalysisPage() {
         <div className="mt-6">
           <div className="flex flex-wrap items-center gap-3">
             <span className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-300">
-              {result.total_requirements} requirements
+              {result.total_requirements} matched checklist items
             </span>
             <span className="flex items-center gap-1 rounded bg-teal-950 px-2 py-1 text-xs text-teal-300">
-              <CheckCircle2 size={12} /> {result.present_count} present
+              <CheckCircle2 size={12} /> {result.present_count} with a source quote
             </span>
             <span className="flex items-center gap-1 rounded bg-rose-950 px-2 py-1 text-xs text-rose-300">
-              <XCircle size={12} /> {result.missing_count} missing
+              <XCircle size={12} /> {result.needs_review_count} need review
             </span>
           </div>
 
@@ -145,11 +146,11 @@ export default function GapAnalysisPage() {
                   </h3>
                   {item.status === "present" ? (
                     <span className="flex shrink-0 items-center gap-1 rounded bg-teal-950 px-2 py-0.5 text-xs text-teal-300">
-                      <CheckCircle2 size={12} /> Present
+                      <CheckCircle2 size={12} /> Quote matched
                     </span>
                   ) : (
                     <span className="flex shrink-0 items-center gap-1 rounded bg-rose-950 px-2 py-0.5 text-xs text-rose-300">
-                      <XCircle size={12} /> Missing
+                      <XCircle size={12} /> Needs review
                     </span>
                   )}
                 </div>

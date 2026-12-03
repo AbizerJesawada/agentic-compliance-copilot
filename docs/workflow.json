@@ -1,0 +1,36 @@
+{
+  "version": 2,
+  "title": "Compliance Copilot workflows",
+  "diagrams": [
+    {
+      "id": "workflow",
+      "title": "Question answering and control review",
+      "kind": "flowchart",
+      "data": {
+        "direction": "LR",
+        "nodes": [
+          {"id": "client", "label": "Next.js or MCP client"},
+          {"id": "api", "label": "Authenticated FastAPI"},
+          {"id": "route", "label": "Bounded workflow routing"},
+          {"id": "retrieval", "label": "Chroma retrieval and reranking"},
+          {"id": "generation", "label": "Bounded Gemini generation"},
+          {"id": "answer", "label": "Answer, fallback or abstention"},
+          {"id": "controls", "label": "Quote-matched control candidates"},
+          {"id": "review", "label": "Human review"},
+          {"id": "store", "label": "SQLite decision and audit transaction"}
+        ],
+        "edges": [
+          {"from": "client", "to": "api"},
+          {"from": "api", "to": "route"},
+          {"from": "route", "to": "retrieval"},
+          {"from": "retrieval", "to": "generation", "label": "Sufficient evidence"},
+          {"from": "retrieval", "to": "answer", "label": "Insufficient evidence"},
+          {"from": "generation", "to": "answer", "label": "Question workflow"},
+          {"from": "generation", "to": "controls", "label": "Discovery workflow"},
+          {"from": "controls", "to": "review"},
+          {"from": "review", "to": "store"}
+        ]
+      }
+    }
+  ]
+}

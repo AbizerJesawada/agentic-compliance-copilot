@@ -1,82 +1,61 @@
-import json
-from datetime import datetime, timezone
 from pathlib import Path
+from typing import Annotated
 from uuid import uuid4
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
-from fastapi.responses import Response
-from pydantic import BaseModel
-from time import perf_counter
-from app.services.control_discovery import discover_additional_controls
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from pydantic import BaseModel, Field
+from app.core.config import settings
+from app.api.access import CurrentUser, current_user, limit_workflow, require_reviewer
+from app.api.documents_reports import router as reports_router
+from app.core.model_limits import UnsafeModelInput
+from app.services.control_discovery import run_control_discovery
 from app.services.control_review import (
     list_controls,
     review_control,
-    save_pending_controls,
 )
 from app.services.document_parser import extract_text_from_file
-from app.services.rag_answer import build_context_from_matches
 from app.services.rag_graph import run_rag_graph
-from app.services.risk_analyzer import analyze_compliance_risk
 from app.services.risk_graph import run_risk_graph
-from app.services.text_chunker import (
-    chunk_csv_rows,
-    chunk_text,
-    chunk_text_by_paragraphs,
-    chunk_text_by_sections,
-    chunk_text_recursive,
+from app.services.risk_reports import save_risk_report
+from app.services.document_pipeline import (
+    build_chunk_records,
+    chunk_text_by_method,
+    get_extraction_warning,
+    get_original_file_extension,
+    write_chunks,
 )
-from app.services.vector_store import index_chunks_file, search_similar_chunks
+from app.services.vector_store import (
+    INDEX_WRITE_LOCK, index_chunks_file, remove_document_chunks, search_similar_chunks,
+)
 from app.services.hybrid_retriever import hybrid_search
-from app.services.rag_evaluator import (
-    evaluate_rag_answer,
-    list_evaluation_reports,
-    save_evaluation_report,
-)
 from app.services.document_registry import (
     delete_document,
     get_document,
     list_documents,
+    record_index_recovery,
     register_document,
 )
 from app.services.document_strategy import recommend_chunking_strategy
 from app.services.llamaindex_retriever import (
     index_chunks_with_llamaindex,
+    invalidate_document_index,
     search_with_llamaindex,
-)
-from app.services.assistant_router import classify_assistant_intent
-from app.services.conversation_memory import (
-    format_conversation_history,
-    get_recent_conversation_messages,
-    list_conversation_sessions,
-    load_conversation,
-    save_conversation_message,
-)
-from app.services.user_feedback import (
-    list_answer_feedback,
-    save_answer_feedback,
 )
 from app.services.document_compare import compare_documents
 from app.services.gap_analysis import analyze_contract_gaps
 from app.services.ocr_utils import extract_text_with_ocr
-from app.services.report_export import (
-    controls_to_csv,
-    risk_report_to_csv,
-    risk_report_to_pdf,
-)
-from app.services.audit_trail import list_audit_entries, log_action
-from app.services.auth import (
-    authenticate_user,
-    create_token,
+from app.services.audit_trail import log_action
+
+router = APIRouter(
+    prefix="/documents", tags=["Documents"], dependencies=[Depends(current_user)],
 )
 
-router = APIRouter(prefix="/documents", tags=["Documents"])
-
-UPLOAD_DIR = Path("uploads")
-EXTRACTED_TEXT_DIR = Path("extracted_text")
-CHUNKS_DIR = Path("chunks")
-EVALUATION_CASES_PATH = Path("../sample-data/rag_evaluation_cases.json")
+UPLOAD_DIR = settings.upload_dir
+EXTRACTED_TEXT_DIR = settings.extracted_text_dir
+CHUNKS_DIR = settings.chunks_dir
 
 ALLOWED_EXTENSIONS = {".pdf", ".docx", ".txt", ".csv"}
+MAX_UPLOAD_BYTES = settings.max_upload_bytes
 
 class ChunkRequest(BaseModel):
     extracted_text_path: str
@@ -89,35 +68,31 @@ class IndexRequest(BaseModel):
     chunks_path: str
 
 
-class SearchRequest(BaseModel):
+class RetrievalRequest(BaseModel):
+    top_k: int = Field(default=5, ge=1, le=50)
+
+
+class SearchRequest(RetrievalRequest):
     query: str
-    top_k: int = 5
 
 
-class AskRequest(BaseModel):
+class AskRequest(RetrievalRequest):
     question: str
-    top_k: int = 5
 
 
-class RiskAnalysisRequest(BaseModel):
-    query: str
-    top_k: int = 5
+class RiskAnalysisRequest(SearchRequest):
+    pass
 
 
-class ControlDiscoveryRequest(BaseModel):
-    query: str
-    top_k: int = 5
+class ControlDiscoveryRequest(SearchRequest):
+    pass
 
 
 class ControlReviewRequest(BaseModel):
     control_id: str
     decision: str
-    reviewer: str
+    reviewer: str | None = None
     review_note: str | None = None
-
-class LoginRequest(BaseModel):
-    username: str
-    password: str
 
 class CompareRequest(BaseModel):
     document_a_id: str
@@ -127,51 +102,18 @@ class GapAnalysisRequest(BaseModel):
     contract_text: str
     checklist: str
 
-class AssistantQueryRequest(BaseModel):
-    query: str
-    top_k: int = 5
-    session_id: str | None = None
-
-class AnswerFeedbackRequest(BaseModel):
-    session_id: str | None = None
-    query: str
-    helpful: bool
-    comment: str | None = None
-
-def get_extraction_warning(extracted_text: str) -> str | None:
-    if len(extracted_text.strip()) < 100:
-        return (
-            "Extracted text is very short. The document may be scanned or "
-            "image-based. OCR may be required."
-        )
-
-    suspicious_characters = ["�", "ł", "qSt", "Ma0", "Jesauonda"]
-
-    for character in suspicious_characters:
-        if character in extracted_text:
-            return (
-                "Extracted text may contain recognition errors. OCR may be "
-                "required for better accuracy."
-            )
-
-    return None
-
-def get_original_file_extension(
-    extracted_text_path: Path,
-) -> str:
-    uploaded_files = list(
-        UPLOAD_DIR.glob(f"{extracted_text_path.stem}.*")
-    )
-
-    if not uploaded_files:
-        return ".txt"
-
-    return uploaded_files[0].suffix.lower()
+def require_data_path(value: str, directory: Path) -> Path:
+    path = Path(value)
+    if not path.resolve().is_relative_to(directory.resolve()):
+        raise HTTPException(status_code=400, detail="Path is outside the data directory.")
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Data file not found.")
+    return path
 
 
-@router.post("/upload")
-async def upload_document(file: UploadFile = File(...)):
-    file_extension = Path(file.filename).suffix.lower()
+@router.post("/upload", dependencies=[Depends(limit_workflow("upload", 30))])
+def upload_document(user: CurrentUser, file: UploadFile = File(...)):
+    file_extension = Path(file.filename or "").suffix.lower()
 
     if file_extension not in ALLOWED_EXTENSIONS:
         raise HTTPException(
@@ -186,7 +128,9 @@ async def upload_document(file: UploadFile = File(...)):
     safe_filename = f"{uuid4()}{file_extension}"
     file_path = UPLOAD_DIR / safe_filename
 
-    file_content = await file.read()
+    file_content = file.file.read(MAX_UPLOAD_BYTES + 1)
+    if len(file_content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Upload exceeds 10 MiB.")
     file_path.write_bytes(file_content)
 
     try:
@@ -199,10 +143,11 @@ async def upload_document(file: UploadFile = File(...)):
                 extracted_text = ocr_text
 
     except Exception as error:
+        file_path.unlink(missing_ok=True)
         raise HTTPException(
             status_code=422,
-            detail=f"Document uploaded, but text extraction failed: {str(error)}",
-        )
+            detail="Could not extract text from the uploaded document.",
+        ) from error
 
     extracted_text_filename = f"{file_path.stem}.txt"
     extracted_text_path = EXTRACTED_TEXT_DIR / extracted_text_filename
@@ -221,71 +166,39 @@ async def upload_document(file: UploadFile = File(...)):
     chunking_method = strategy["chunking_method"]
 
     try:
-        if chunking_method == "fixed":
-            chunks = chunk_text(text=extracted_text)
-        elif chunking_method == "paragraph":
-            chunks = chunk_text_by_paragraphs(text=extracted_text)
-        elif chunking_method == "csv_rows":
-            chunks = chunk_csv_rows(text=extracted_text)
-        elif chunking_method == "sections":
-            chunks = chunk_text_by_sections(text=extracted_text)
-        elif chunking_method == "recursive":
-            chunks = chunk_text_recursive(text=extracted_text)
-        else:
-            chunks = chunk_text(text=extracted_text)
-
+        chunks = chunk_text_by_method(extracted_text, chunking_method)
     except ValueError as error:
-        raise HTTPException(
-            status_code=400,
-            detail=str(error),
-        )
+        raise HTTPException(status_code=400, detail=str(error))
 
-    chunk_records = []
-
-    for index, chunk in enumerate(chunks):
-        chunk_records.append(
-            {
-                "chunk_index": index,
-                "character_count": len(chunk),
-                "text": chunk,
-                "source_path": str(extracted_text_path),
-                "chunking_method": chunking_method,
-            }
-        )
+    chunk_records = build_chunk_records(chunks, extracted_text_path, chunking_method)
 
     chunks_filename = f"{extracted_text_path.stem}_{chunking_method}.json"
     chunks_path = CHUNKS_DIR / chunks_filename
+    write_chunks(chunks_path, chunk_records)
 
-    chunks_path.write_text(
-        json.dumps(
-            chunk_records,
-            indent=2,
-            ensure_ascii=False,
-        ),
-        encoding="utf-8",
-    )
+    with INDEX_WRITE_LOCK:
+        try:
+            index_result = index_chunks_file(chunks_path)
+            index_error = None
 
-    try:
-        index_result = index_chunks_file(chunks_path)
-        index_error = None
+        except Exception as error:
+            index_result = None
+            index_error = "The search index could not finish processing the document."
 
-    except Exception as error:
-        index_result = None
-        index_error = str(error)
-
-    document_record = register_document(
-        original_filename=file.filename,
-        saved_filename=safe_filename,
-        file_path=file_path,
-        extracted_text_path=extracted_text_path,
-        chunks_path=chunks_path if index_result else None,
-        size_bytes=len(file_content),
-        character_count=len(extracted_text),
-    )
+        document_record = register_document(
+            original_filename=file.filename,
+            saved_filename=safe_filename,
+            file_path=file_path,
+            extracted_text_path=extracted_text_path,
+            chunks_path=chunks_path if index_result else None,
+            size_bytes=len(file_content),
+            character_count=len(extracted_text),
+            owner=user["username"],
+        )
 
     log_action(
         action="document.uploaded",
-        username="frontend-user",
+        username=user["username"],
         details={
             "filename": file.filename,
             "chunking_method": chunking_method,
@@ -295,7 +208,11 @@ async def upload_document(file: UploadFile = File(...)):
     )
 
     return {
-        "message": "Document uploaded, chunked, and indexed successfully",
+        "message": (
+            "Document uploaded, chunked, and indexed successfully"
+            if index_result and index_result["indexed_count"]
+            else "Document uploaded without searchable passages"
+        ),
         "original_filename": file.filename,
         "saved_filename": safe_filename,
         "content_type": file.content_type,
@@ -327,7 +244,12 @@ def get_all_documents():
 
 
 @router.delete("/{document_id}")
-def delete_uploaded_document(document_id: str):
+def delete_uploaded_document(document_id: str, user: CurrentUser):
+    with INDEX_WRITE_LOCK:
+        return delete_document_and_indexes(document_id, user)
+
+
+def delete_document_and_indexes(document_id: str, user: dict):
     document = get_document(document_id)
 
     if not document:
@@ -336,23 +258,17 @@ def delete_uploaded_document(document_id: str):
             detail="Document not found.",
         )
 
-    file_path = Path(document["file_path"])
+    if user["role"] != "admin" and document.get("owner") != user["username"]:
+        raise HTTPException(status_code=403, detail="Only the owner or an admin may delete this document.")
+    source = Path(document["extracted_text_path"])
+    chunk_files = set(CHUNKS_DIR.glob(f"{source.stem}_*.json"))
+    if document.get("chunks_path"):
+        chunk_files.add(Path(document["chunks_path"]))
 
-    if file_path.exists():
-        file_path.unlink()
-
-    extracted_text_path = Path(document["extracted_text_path"])
-
-    if extracted_text_path.exists():
-        extracted_text_path.unlink()
-
-    chunks_path = document.get("chunks_path")
-
-    if chunks_path:
-        chunks_file = Path(chunks_path)
-
-        if chunks_file.exists():
-            chunks_file.unlink()
+    remove_document_chunks(source, chunk_files)
+    invalidate_document_index(source)
+    for path in chunk_files | {source, Path(document["file_path"])}:
+        path.unlink(missing_ok=True)
 
     deleted = delete_document(document_id)
 
@@ -364,7 +280,7 @@ def delete_uploaded_document(document_id: str):
 
     log_action(
         action="document.deleted",
-        username="frontend-user",
+        username=user["username"],
         details={
             "filename": document.get("original_filename"),
         },
@@ -378,13 +294,12 @@ def delete_uploaded_document(document_id: str):
 
 @router.post("/chunk")
 def chunk_document(request: ChunkRequest):
-    extracted_text_path = Path(request.extracted_text_path)
+    with INDEX_WRITE_LOCK:
+        return chunk_extracted_document(request)
 
-    if not extracted_text_path.exists():
-        raise HTTPException(
-            status_code=404,
-            detail="Extracted text file not found.",
-        )
+
+def chunk_extracted_document(request: ChunkRequest):
+    extracted_text_path = require_data_path(request.extracted_text_path, EXTRACTED_TEXT_DIR)
 
     CHUNKS_DIR.mkdir(exist_ok=True)
 
@@ -398,7 +313,7 @@ def chunk_document(request: ChunkRequest):
 
     if selected_chunking_method == "auto":
         original_file_extension = get_original_file_extension(
-            extracted_text_path
+            extracted_text_path, UPLOAD_DIR,
         )
 
         strategy = recommend_chunking_strategy(
@@ -409,79 +324,32 @@ def chunk_document(request: ChunkRequest):
         selected_chunking_method = strategy["chunking_method"]
 
     try:
-        if selected_chunking_method == "fixed":
-            chunks = chunk_text(
-                text=text,
-                chunk_size=request.chunk_size,
-                chunk_overlap=request.chunk_overlap,
-            )
-
-        elif selected_chunking_method == "paragraph":
-            chunks = chunk_text_by_paragraphs(
-                text=text,
-                chunk_size=request.chunk_size,
-            )
-
-        elif selected_chunking_method == "csv_rows":
-            chunks = chunk_csv_rows(text=text)
-
-        elif selected_chunking_method == "sections":
-            chunks = chunk_text_by_sections(
-                text=text,
-                chunk_size=request.chunk_size,
-            )
-
-        elif selected_chunking_method == "recursive":
-            chunks = chunk_text_recursive(
-                text=text,
-                chunk_size=request.chunk_size,
-                chunk_overlap=request.chunk_overlap,
-            )
-
-        else:
-            raise ValueError(
-                "Unsupported chunking method. "
-                "Use 'auto', 'fixed', 'paragraph', 'csv_rows', "
-                "'sections', or 'recursive'."
-            )
-
+        chunks = chunk_text_by_method(
+            text,
+            selected_chunking_method,
+            chunk_size=request.chunk_size,
+            chunk_overlap=request.chunk_overlap,
+        )
     except ValueError as error:
-        raise HTTPException(
-            status_code=400,
-            detail=str(error),
-        )
+        raise HTTPException(status_code=400, detail=str(error))
 
-    chunk_records = []
-    chunk_previews = []
-
-    for index, chunk in enumerate(chunks):
-        chunk_record = {
-            "chunk_index": index,
-            "character_count": len(chunk),
-            "text": chunk,
-            "source_path": str(extracted_text_path),
-            "chunking_method": selected_chunking_method,
+    chunk_records = build_chunk_records(
+        chunks, extracted_text_path, selected_chunking_method,
+    )
+    chunk_previews = [
+        {
+            "chunk_index": record["chunk_index"],
+            "character_count": record["character_count"],
+            "preview": record["text"][:300],
         }
-
-        chunk_records.append(chunk_record)
-
-        chunk_previews.append(
-            {
-                "chunk_index": index,
-                "character_count": len(chunk),
-                "preview": chunk[:300],
-            }
-        )
+        for record in chunk_records
+    ]
 
     chunks_filename = (
         f"{extracted_text_path.stem}_{selected_chunking_method}.json"
     )
     chunks_path = CHUNKS_DIR / chunks_filename
-
-    chunks_path.write_text(
-        json.dumps(chunk_records, indent=2, ensure_ascii=False),
-        encoding="utf-8",
-    )
+    write_chunks(chunks_path, chunk_records)
 
     return {
         "message": "Text chunked successfully",
@@ -498,7 +366,7 @@ def chunk_document(request: ChunkRequest):
 
 @router.post("/index")
 def index_document_chunks(request: IndexRequest):
-    chunks_path = Path(request.chunks_path)
+    chunks_path = require_data_path(request.chunks_path, CHUNKS_DIR)
 
     try:
         result = index_chunks_file(chunks_path)
@@ -506,6 +374,34 @@ def index_document_chunks(request: IndexRequest):
         raise HTTPException(status_code=404, detail=str(error))
 
     return result
+
+
+@router.post("/{document_id}/retry-index", dependencies=[Depends(limit_workflow("retry_index", 30))])
+def retry_document_index(document_id: str, user: CurrentUser):
+    with INDEX_WRITE_LOCK:
+        document = get_document(document_id)
+        if not document:
+            raise HTTPException(404, "Document not found.")
+        if user["role"] != "admin" and document.get("owner") != user["username"]:
+            raise HTTPException(403, "Only the owner or an admin may retry this document.")
+        if document["status"] == "indexed":
+            return {"status": "indexed"}
+        if document["status"] != "uploaded":
+            raise HTTPException(409, "Only the current uploaded version can be retried.")
+        source = require_data_path(document["extracted_text_path"], EXTRACTED_TEXT_DIR)
+        candidates = list(CHUNKS_DIR.glob(f"{source.stem}_*.json"))
+        if len(candidates) != 1:
+            raise HTTPException(409, "Retry requires exactly one stored chunk file for this version.")
+        chunks = require_data_path(str(candidates[0]), CHUNKS_DIR)
+        try:
+            result = index_chunks_file(chunks)
+        except Exception as failure:
+            raise HTTPException(503, "The document index is currently unavailable.") from failure
+        if not result["indexed_count"]:
+            raise HTTPException(422, "This document has no searchable passages.")
+        if not record_index_recovery(document_id, chunks, user["username"], result["indexed_count"]):
+            raise HTTPException(409, "The document version changed during recovery.")
+        return {"status": "indexed", "indexed_count": result["indexed_count"]}
 
 
 @router.post("/search")
@@ -523,7 +419,7 @@ def search_documents(request: SearchRequest):
 
 @router.post("/llamaindex/index")
 def index_chunks_with_llamaindex_endpoint(request: IndexRequest):
-    chunks_path = Path(request.chunks_path)
+    chunks_path = require_data_path(request.chunks_path, CHUNKS_DIR)
 
     try:
         return index_chunks_with_llamaindex(chunks_path)
@@ -622,7 +518,7 @@ def ask_document_question(request: AskRequest):
 
 
 @router.post("/analyze-risk")
-def analyze_document_risk(request: RiskAnalysisRequest):
+def analyze_document_risk(request: RiskAnalysisRequest, user: CurrentUser):
     if not request.query.strip():
         raise HTTPException(
             status_code=400,
@@ -634,7 +530,7 @@ def analyze_document_risk(request: RiskAnalysisRequest):
         top_k=request.top_k,
     )
 
-    save_risk_report(result)
+    save_risk_report(result, user["username"])
 
     return result
 
@@ -647,231 +543,10 @@ def discover_document_controls(request: ControlDiscoveryRequest):
             detail="Discovery query cannot be empty.",
         )
 
-    search_result = search_similar_chunks(
-        query=request.query,
-        top_k=request.top_k,
-    )
-
-    matches = search_result["matches"]
-
-    known_analysis = analyze_compliance_risk(
-        matches=matches,
-    )
-
-    context = build_context_from_matches(matches)
-
-    try:
-        additional_controls = discover_additional_controls(
-            context=context,
-            known_signals=known_analysis["signals_found"],
-        )
-        discovery_error = None
-    except Exception as error:
-        additional_controls = []
-        discovery_error = str(error)
-
-    saved_pending_controls = []
-
-    if additional_controls:
-        saved_pending_controls = save_pending_controls(
-            discovered_controls=additional_controls,
-            query=request.query,
-        )
-
     return {
         "query": request.query,
-        "retrieved_chunk_count": len(matches),
-        "known_signals": known_analysis["signals_found"],
-        "additional_controls": additional_controls,
-        "saved_pending_controls": saved_pending_controls,
-        "discovery_error": discovery_error,
+        **run_control_discovery(request.query, request.query, request.top_k),
     }
-
-@router.post("/assistant/query")
-def assistant_query(request: AssistantQueryRequest):
-    if not request.query.strip():
-        raise HTTPException(
-            status_code=400,
-            detail="Assistant query cannot be empty.",
-        )
-
-    previous_messages = []
-
-    if request.session_id:
-        try:
-            previous_messages = get_recent_conversation_messages(
-                session_id=request.session_id,
-                limit=4,
-            )
-
-            save_conversation_message(
-                session_id=request.session_id,
-                role="user",
-                content=request.query,
-            )
-        except ValueError as error:
-            raise HTTPException(
-                status_code=400,
-                detail=str(error),
-            )
-
-    workflow_query = request.query
-
-    if previous_messages:
-        conversation_history = format_conversation_history(
-            previous_messages
-        )
-
-        workflow_query = (
-            f"Previous conversation:\n{conversation_history}\n\n"
-            f"Current user question: {request.query}"
-        )
-
-    routing = classify_assistant_intent(request.query)
-    intent = routing["intent"]
-
-    if intent == "question_answering":
-        result = run_rag_graph(
-            question=workflow_query,
-            top_k=request.top_k,
-        )
-        result["question"] = request.query
-        assistant_message = result["answer"]
-
-    elif intent == "risk_analysis":
-        result = run_risk_graph(
-            query=workflow_query,
-            top_k=request.top_k,
-        )
-        result["query"] = request.query
-        assistant_message = result.get("risk_summary") or (
-            "Compliance risk analysis completed."
-        )
-
-    else:
-        search_result = search_similar_chunks(
-            query=workflow_query,
-            top_k=request.top_k,
-        )
-        matches = search_result["matches"]
-
-        known_analysis = analyze_compliance_risk(matches=matches)
-        context = build_context_from_matches(matches)
-
-        try:
-            additional_controls = discover_additional_controls(
-                context=context,
-                known_signals=known_analysis["signals_found"],
-            )
-            discovery_error = None
-        except Exception as error:
-            additional_controls = []
-            discovery_error = str(error)
-
-        saved_pending_controls = []
-
-        if additional_controls:
-            saved_pending_controls = save_pending_controls(
-                discovered_controls=additional_controls,
-                query=request.query,
-            )
-
-        result = {
-            "retrieved_chunk_count": len(matches),
-            "known_signals": known_analysis["signals_found"],
-            "additional_controls": additional_controls,
-            "saved_pending_controls": saved_pending_controls,
-            "discovery_error": discovery_error,
-        }
-
-        control_names = [
-            control["control_name"]
-            for control in additional_controls
-        ]
-
-        assistant_message = (
-            "Additional controls discovered: "
-            + ", ".join(control_names)
-            if control_names
-            else "No additional controls were discovered."
-        )
-
-    if request.session_id:
-        save_conversation_message(
-            session_id=request.session_id,
-            role="assistant",
-            content=assistant_message,
-        )
-
-    return {
-        "query": request.query,
-        "session_id": request.session_id,
-        "previous_message_count": len(previous_messages),
-        "history_used": bool(previous_messages),
-        "selected_workflow": intent,
-        "routing_reason": routing["reason"],
-        "result": result,
-}
-
-@router.post("/assistant/feedback")
-def submit_answer_feedback(request: AnswerFeedbackRequest):
-    if not request.query.strip():
-        raise HTTPException(
-            status_code=400,
-            detail="Feedback query cannot be empty.",
-        )
-
-    saved_feedback = save_answer_feedback(
-        session_id=request.session_id,
-        query=request.query,
-        helpful=request.helpful,
-        comment=request.comment,
-    )
-
-    return {
-        "message": "Answer feedback saved successfully.",
-        "feedback": saved_feedback,
-}
-
-@router.get("/assistant/feedback")
-def get_answer_feedback(helpful: bool | None = None):
-    feedback_entries = list_answer_feedback(helpful=helpful)
-
-    return {
-        "feedback_count": len(feedback_entries),
-        "feedback": feedback_entries,
-    }
-
-@router.get("/assistant/sessions")
-def get_conversation_sessions():
-    sessions = list_conversation_sessions()
-
-    return {
-        "session_count": len(sessions),
-        "sessions": sessions,
-}
-
-@router.get("/assistant/sessions/{session_id}")
-def get_conversation_session(session_id: str):
-    try:
-        messages = load_conversation(session_id)
-    except ValueError as error:
-        raise HTTPException(
-            status_code=400,
-            detail=str(error),
-        )
-
-    if not messages:
-        raise HTTPException(
-            status_code=404,
-            detail="Conversation session was not found.",
-        )
-
-    return {
-        "session_id": session_id,
-        "message_count": len(messages),
-        "messages": messages,
-}
 
 @router.get("/controls/review")
 def get_controls_for_review(
@@ -886,12 +561,15 @@ def get_controls_for_review(
 
 
 @router.post("/controls/review")
-def review_discovered_control(request: ControlReviewRequest):
+def review_discovered_control(
+    request: ControlReviewRequest,
+    user: Annotated[dict, Depends(require_reviewer)],
+):
     try:
         reviewed_control = review_control(
             control_id=request.control_id,
             decision=request.decision,
-            reviewer=request.reviewer,
+            reviewer=user["username"],
             review_note=request.review_note,
         )
     except ValueError as error:
@@ -900,139 +578,10 @@ def review_discovered_control(request: ControlReviewRequest):
             detail=str(error),
         )
 
-    log_action(
-        action=f"control.{request.decision}",
-        username=request.reviewer,
-        details={
-            "control_id": request.control_id,
-            "control_name": reviewed_control.get("control_name"),
-        },
-    )
-
     return {
         "message": "Control reviewed successfully.",
         "control": reviewed_control,
     }
-
-@router.post("/evaluate-rag")
-def evaluate_rag_system():
-    if not EVALUATION_CASES_PATH.exists():
-        raise HTTPException(
-            status_code=404,
-            detail="RAG evaluation cases file was not found.",
-        )
-
-    try:
-        evaluation_cases = json.loads(
-            EVALUATION_CASES_PATH.read_text(encoding="utf-8")
-        )
-    except json.JSONDecodeError as error:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Evaluation cases file has invalid JSON: {str(error)}",
-        )
-
-    results = []
-
-    for case in evaluation_cases:
-        start_time = perf_counter()
-
-        rag_result = run_rag_graph(
-            question=case["question"],
-            top_k=3,
-        )
-
-        response_time_ms = round(
-            (perf_counter() - start_time) * 1000,
-            2,
-        )
-
-        evaluation = evaluate_rag_answer(
-            question=case["question"],
-            answer=rag_result["answer"],
-            expected_keywords=case["expected_keywords"],
-            confidence=rag_result["confidence"],
-            retrieved_chunk_count=rag_result["retrieved_chunk_count"],
-        )
-
-        results.append(
-            {
-                "case_id": case["id"],
-                "response_time_ms": response_time_ms,
-                **evaluation,
-            }
-        )
-
-    passed_count = sum(
-        1 for result in results if result["passed"]
-    )
-
-    total_cases = len(results)
-    pass_rate = (
-        round(passed_count / total_cases, 2)
-        if total_cases
-        else 0.0
-    )
-
-    report = {
-    "total_cases": total_cases,
-    "passed_cases": passed_count,
-    "failed_cases": total_cases - passed_count,
-    "pass_rate": pass_rate,
-    "results": results,
-}
-
-    report_path = save_evaluation_report(report)
-
-    return {
-    **report,
-    "report_path": report_path,
-}
-
-@router.get("/evaluation-reports")
-def get_evaluation_reports(limit: int = 10):
-    if limit < 1:
-        raise HTTPException(
-            status_code=400,
-            detail="Limit must be at least 1.",
-        )
-
-    return {
-        "reports": list_evaluation_reports(limit=limit),
-    }
-
-
-@router.post("/auth/login")
-def login(request: LoginRequest):
-    user = authenticate_user(
-        username=request.username,
-        password=request.password,
-    )
-
-    if not user:
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid username or password.",
-        )
-
-    token = create_token(
-        username=user["username"],
-        role=user["role"],
-    )
-
-    log_action(
-        action="auth.login",
-        username=request.username,
-    )
-
-    return {
-        "token": token,
-        "user": {
-            "username": user["username"],
-            "role": user["role"],
-        },
-    }
-
 
 @router.get("/{document_id}/content")
 def get_document_content(document_id: str, preview_chars: int = 0):
@@ -1065,7 +614,7 @@ def get_document_content(document_id: str, preview_chars: int = 0):
 
 
 @router.post("/compare")
-def compare_two_documents(request: CompareRequest):
+def compare_two_documents(request: CompareRequest, user: CurrentUser):
     document_a = get_document(request.document_a_id)
     document_b = get_document(request.document_b_id)
 
@@ -1094,15 +643,17 @@ def compare_two_documents(request: CompareRequest):
             document_a_name=document_a["original_filename"],
             document_b_name=document_b["original_filename"],
         )
+    except UnsafeModelInput as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
     except Exception as error:
         raise HTTPException(
             status_code=502,
-            detail=f"Document comparison failed: {str(error)}",
-        )
+            detail="The comparison model could not complete the request.",
+        ) from error
 
     log_action(
         action="document.compare",
-        username="frontend-user",
+        username=user["username"],
         details={
             "document_a": document_a["original_filename"],
             "document_b": document_b["original_filename"],
@@ -1125,160 +676,15 @@ def analyze_gaps(request: GapAnalysisRequest):
             contract=request.contract_text,
             checklist=request.checklist,
         )
+    except UnsafeModelInput as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
     except Exception as error:
         raise HTTPException(
             status_code=502,
-            detail=f"Gap analysis failed: {str(error)}",
-        )
+            detail="The gap analysis model could not complete the request.",
+        ) from error
 
     return gap_analysis
 
 
-@router.get("/export/risk-report")
-def export_risk_report(format: str = "csv"):
-    try:
-        analyzed_risks = load_analyzed_risks()
-
-        if format == "pdf":
-            content, media_type = risk_report_to_pdf(analyzed_risks)
-
-        else:
-            content, media_type = risk_report_to_csv(analyzed_risks)
-
-    except Exception as error:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Export failed: {str(error)}",
-        )
-
-    content_disposition = f"attachment; filename=risk-report.{format}"
-
-    return Response(
-        content=content,
-        media_type=media_type,
-        headers={"Content-Disposition": content_disposition},
-    )
-
-
-@router.get("/export/controls")
-def export_controls(format: str = "csv", status: str | None = None):
-    controls = list_controls(status=status)
-
-    try:
-        content, media_type = controls_to_csv(controls)
-
-    except Exception as error:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Export failed: {str(error)}",
-        )
-
-    content_disposition = "attachment; filename=controls.csv"
-
-    return Response(
-        content=content,
-        media_type=media_type,
-        headers={"Content-Disposition": content_disposition},
-    )
-
-
-@router.get("/audit-log")
-def get_audit_log(limit: int = 100):
-    if limit < 1:
-        raise HTTPException(
-            status_code=400,
-            detail="Limit must be at least 1.",
-        )
-
-    return {
-        "entries": list_audit_entries(limit=limit),
-    }
-
-
-@router.get("/stats/dashboard")
-def get_dashboard_stats():
-    documents = list_documents()
-    controls = list_controls()
-    audit_entries = list_audit_entries(limit=1000)
-
-    indexed_documents = [
-        document
-        for document in documents
-        if document.get("status") == "indexed"
-    ]
-
-    pending_controls = [
-        control
-        for control in controls
-        if control.get("status") == "pending_review"
-    ]
-
-    approved_controls = [
-        control
-        for control in controls
-        if control.get("status") == "approved"
-    ]
-
-    rejected_controls = [
-        control
-        for control in controls
-        if control.get("status") == "rejected"
-    ]
-
-    total_character_count = sum(
-        document.get("character_count", 0)
-        for document in documents
-    )
-
-    return {
-        "document_count": len(documents),
-        "indexed_document_count": len(indexed_documents),
-        "total_character_count": total_character_count,
-        "control_count": len(controls),
-        "pending_control_count": len(pending_controls),
-        "approved_control_count": len(approved_controls),
-        "rejected_control_count": len(rejected_controls),
-        "audit_entry_count": len(audit_entries),
-        "evaluation_report_count": len(list_evaluation_reports(limit=1000)),
-    }
-
-
-def load_analyzed_risks() -> list[dict]:
-    risk_dir = Path("risk_reports")
-
-    if not risk_dir.exists():
-        return []
-
-    risk_files = sorted(risk_dir.glob("*.json"))
-
-    risks = []
-
-    for risk_file in risk_files:
-        try:
-            risk_report = json.loads(risk_file.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, OSError):
-            continue
-
-        risks.append(risk_report)
-
-    return risks
-
-
-def save_risk_report(result: dict) -> Path:
-    risk_dir = Path("risk_reports")
-    risk_dir.mkdir(exist_ok=True)
-
-    report = {
-        **result,
-        "analyzed_at": datetime.now(timezone.utc).isoformat(),
-    }
-
-    report_filename = f"risk_report_{uuid4().hex}.json"
-    report_path = risk_dir / report_filename
-
-    report_path.write_text(
-        json.dumps(report, indent=2, ensure_ascii=False),
-        encoding="utf-8",
-    )
-
-    return report_path
+router.include_router(reports_router)

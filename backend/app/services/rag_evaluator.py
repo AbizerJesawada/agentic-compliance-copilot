@@ -5,7 +5,17 @@ from pathlib import Path
 from uuid import uuid4
 
 
-EVALUATION_REPORTS_DIR = Path("evaluation_reports")
+# ``None`` means "resolve from the configured data directory at call time".
+# Tests may patch this to a temporary directory.
+EVALUATION_REPORTS_DIR: Path | None = None
+
+
+def _reports_dir() -> Path:
+    if EVALUATION_REPORTS_DIR is not None:
+        return Path(EVALUATION_REPORTS_DIR)
+    from app.core.config import settings
+
+    return settings.evaluation_dir
 
 
 def normalize_text(text: str) -> str:
@@ -72,7 +82,8 @@ def evaluate_rag_answer(
 
 
 def save_evaluation_report(report: dict) -> str:
-    EVALUATION_REPORTS_DIR.mkdir(exist_ok=True)
+    reports_dir = _reports_dir()
+    reports_dir.mkdir(parents=True, exist_ok=True)
 
     created_at = datetime.now(timezone.utc)
     report_id = str(uuid4())
@@ -87,7 +98,7 @@ def save_evaluation_report(report: dict) -> str:
         f"rag_evaluation_{created_at.strftime('%Y%m%d_%H%M%S')}"
         f"_{report_id[:8]}.json"
     )
-    report_path = EVALUATION_REPORTS_DIR / filename
+    report_path = reports_dir / filename
 
     report_path.write_text(
         json.dumps(report_with_metadata, indent=2),
@@ -96,22 +107,36 @@ def save_evaluation_report(report: dict) -> str:
 
     return str(report_path)
 
+REPORT_FIELDS = (
+    "report_id", "created_at", "total_cases", "passed_cases", "failed_cases", "pass_rate",
+)
+
+
 def list_evaluation_reports(limit: int = 10) -> list[dict]:
-    if not EVALUATION_REPORTS_DIR.exists():
+    reports_dir = _reports_dir()
+    if not reports_dir.exists():
         return []
 
     report_paths = sorted(
-        EVALUATION_REPORTS_DIR.glob("*.json"),
+        reports_dir.glob("*.json"),
         key=lambda path: path.stat().st_mtime,
         reverse=True,
     )
 
     reports = []
 
-    for report_path in report_paths[:limit]:
-        report = json.loads(
-            report_path.read_text(encoding="utf-8")
-        )
+    for report_path in report_paths:
+        if len(reports) >= limit:
+            break
+        try:
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            # A partially written or unreadable file must not break the listing.
+            continue
+        if not isinstance(report, dict) or any(field not in report for field in REPORT_FIELDS):
+            # Other JSON artefacts (for example research benchmarks) share this
+            # directory; they are not RAG evaluation reports.
+            continue
 
         reports.append(
             {

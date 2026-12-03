@@ -1,29 +1,34 @@
 import json
+from functools import lru_cache
 from pathlib import Path
+from threading import RLock
+
+from app.core.config import settings
 
 import chromadb
 from chromadb.utils import embedding_functions
 
-CHROMA_DIR = Path("chroma_db")
+CHROMA_DIR = settings.chroma_dir
 COLLECTION_NAME = "compliance_documents"
+INDEX_WRITE_LOCK = RLock()
 
-embedding_function = embedding_functions.SentenceTransformerEmbeddingFunction(
-    model_name="all-MiniLM-L6-v2"
-)
-
-
+@lru_cache(maxsize=1)
 def get_collection():
     client = chromadb.PersistentClient(path=str(CHROMA_DIR))
-
-    collection = client.get_or_create_collection(
+    return client.get_or_create_collection(
         name=COLLECTION_NAME,
-        embedding_function=embedding_function,
+        embedding_function=embedding_functions.SentenceTransformerEmbeddingFunction(
+            model_name="all-MiniLM-L6-v2",
+        ),
     )
-
-    return collection
 
 
 def index_chunks_file(chunks_path: Path) -> dict:
+    with INDEX_WRITE_LOCK:
+        return _index_chunks_file(chunks_path)
+
+
+def _index_chunks_file(chunks_path: Path) -> dict:
     if not chunks_path.exists():
         raise FileNotFoundError("Chunks file not found.")
 
@@ -66,6 +71,24 @@ def index_chunks_file(chunks_path: Path) -> dict:
         "indexed_count": len(documents),
         "collection": COLLECTION_NAME,
     }
+
+
+def remove_document_chunks(source: Path, chunk_files: set[Path]) -> None:
+    if not CHROMA_DIR.exists():
+        return
+
+    def aliases(paths: set[Path]) -> list[str]:
+        return sorted({
+            value
+            for path in paths
+            for version in (path, path.resolve())
+            for value in (str(version), version.as_posix())
+        })
+
+    filters = [{"source_path": {"$in": aliases({source})}}]
+    if chunk_files:
+        filters.append({"chunks_file": {"$in": aliases(chunk_files)}})
+    get_collection().delete(where=filters[0] if len(filters) == 1 else {"$or": filters})
 
 
 def search_similar_chunks(query: str, top_k: int = 5) -> dict:

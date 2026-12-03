@@ -1,0 +1,102 @@
+{
+  "name": "Evidence agent benchmark v1",
+  "description": "Multi-document compliance questions with gold verdicts, governing documents, and verbatim evidence phrases. Written before running either workflow; no retrieval or policy parameters were tuned on these labels.",
+  "documents": [
+    "investigation-demo/offboarding-policy.txt",
+    "investigation-demo/offboarding-exception.txt",
+    "investigation-demo/offboarding-export.txt",
+    "obligation-benchmark/incident-response-policy.txt",
+    "obligation-benchmark/vendor-data-processing-agreement.txt",
+    "obligation-benchmark/records-retention-policy.txt",
+    "obligation-benchmark/access-control-policy.txt",
+    "impact-demo/internal-policy.txt",
+    "impact-demo/regulation-v1.txt",
+    "impact-demo/regulation-v2.txt"
+  ],
+  "questions": [
+    {
+      "question": "Were terminated accounts disabled within 24 hours as the offboarding policy requires?",
+      "verdict": "contradicted",
+      "documents": ["offboarding-policy.txt", "offboarding-exception.txt"],
+      "phrases": ["52 hours", "within 24 hours"]
+    },
+    {
+      "question": "What is the deadline for notifying the supervisory authority of a personal data breach?",
+      "verdict": "supported",
+      "documents": ["incident-response-policy.txt"],
+      "phrases": ["72 hours"]
+    },
+    {
+      "question": "Is supervisory-authority notification required when a breach is unlikely to pose a risk?",
+      "verdict": "supported",
+      "documents": ["incident-response-policy.txt"],
+      "phrases": ["not required"]
+    },
+    {
+      "question": "Can the processor retain personal data where Union or Member State law requires it?",
+      "verdict": "supported",
+      "documents": ["vendor-data-processing-agreement.txt"],
+      "phrases": ["may retain"]
+    },
+    {
+      "question": "How long must the Security Team preserve forensic evidence after an incident is closed?",
+      "verdict": "supported",
+      "documents": ["incident-response-policy.txt"],
+      "phrases": ["180 days"]
+    },
+    {
+      "question": "Must the Processor notify the Controller before engaging a sub-processor?",
+      "verdict": "supported",
+      "documents": ["vendor-data-processing-agreement.txt"],
+      "phrases": ["before engaging a sub-processor"]
+    },
+    {
+      "question": "How quickly must access be revoked after an employee terminates?",
+      "verdict": "supported",
+      "documents": ["access-control-policy.txt"],
+      "phrases": ["within 24 hours"]
+    },
+    {
+      "question": "Must the Records Manager obtain approval before destroying records subject to a legal hold?",
+      "verdict": "supported",
+      "documents": ["records-retention-policy.txt"],
+      "phrases": ["before destroying records"]
+    },
+    {
+      "question": "Is multi-factor authentication required for all remote access?",
+      "verdict": "supported",
+      "documents": ["access-control-policy.txt"],
+      "phrases": ["multi-factor authentication"]
+    },
+    {
+      "question": "How long must financial records be retained after the end of the fiscal year?",
+      "verdict": "supported",
+      "documents": ["records-retention-policy.txt"],
+      "phrases": ["7 years"]
+    },
+    {
+      "question": "What is the deadline for deleting personal data after a retention period expires?",
+      "verdict": "supported",
+      "documents": ["records-retention-policy.txt"],
+      "phrases": ["60 days"]
+    },
+    {
+      "question": "Must the Incident Commander conduct a post-incident review after closing an incident?",
+      "verdict": "supported",
+      "documents": ["incident-response-policy.txt"],
+      "phrases": ["post-incident review", "30 days"]
+    },
+    {
+      "question": "What is the maximum fine for a personal data breach?",
+      "verdict": "insufficient_evidence",
+      "documents": [],
+      "phrases": []
+    },
+    {
+      "question": "Must the company appoint a Data Protection Officer?",
+      "verdict": "insufficient_evidence",
+      "documents": [],
+      "phrases": []
+    }
+  ]
+}

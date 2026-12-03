@@ -1,0 +1,13 @@
+Incident Response and Breach Notification Policy
+
+The Incident Commander must notify the supervisory authority within 72 hours of confirming a personal data breach.
+
+Notification to the supervisory authority is not required if the breach is unlikely to result in a risk to the rights and freedoms of data subjects.
+
+The Incident Commander must notify affected data subjects without undue delay unless the personal data is encrypted with a key that has not been compromised.
+
+The Security Team must preserve forensic evidence for at least 180 days after an incident is closed.
+
+The Legal Team must review the notification before it is sent, unless the delay would breach the 72-hour deadline.
+
+The Incident Commander must conduct a post-incident review within 30 days of closing the incident.

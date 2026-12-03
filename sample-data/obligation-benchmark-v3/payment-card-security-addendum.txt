@@ -1,0 +1,9 @@
+Payment Card Security Addendum
+
+The Payments Team must not store card verification values after authorisation.
+The Payments Team may store card verification values where the acquirer requires it for dispute resolution.
+The Payments Team must review the model risk assessment annually.
+The Payments Team must delete backup copies within 90 days of the retention period ending.
+The Payments Team may retain backup copies where a litigation hold applies.
+The Payments Team must encrypt cardholder data at rest.
+The Payments Team must retain transaction records for 7 years.

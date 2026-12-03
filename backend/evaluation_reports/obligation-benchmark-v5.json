@@ -1,0 +1,85 @@
+{
+  "benchmark": "Obligation graph benchmark v5 (held out)",
+  "documents": 3,
+  "predicted_obligations": 25,
+  "gold_obligations": 25,
+  "extraction": {
+    "matched": 25,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "field_accuracy": {
+      "modality": 1.0,
+      "action": 1.0,
+      "actor": 1.0,
+      "deadline_hours": 1.0,
+      "exception": 1.0,
+      "deadline_text": null
+    },
+    "unmatched_gold": [],
+    "unmatched_predicted": []
+  },
+  "conflicts": {
+    "predicted": 3,
+    "gold": 3,
+    "true_positive": 3,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "missing": [],
+    "spurious": []
+  },
+  "edges": {
+    "predicted_total": 7,
+    "predicted_by_kind": {
+      "condition": 5,
+      "dependency": 1,
+      "exception": 1
+    },
+    "evaluated_kinds": [
+      "condition",
+      "dependency",
+      "exception"
+    ],
+    "gold": 6,
+    "true_positive": 6,
+    "precision": 0.8571,
+    "recall": 1.0,
+    "f1": 0.9231,
+    "by_kind": {
+      "condition": {
+        "gold": 4,
+        "predicted": 5,
+        "true_positive": 4,
+        "precision": 0.8,
+        "recall": 1.0,
+        "f1": 0.8889
+      },
+      "dependency": {
+        "gold": 1,
+        "predicted": 1,
+        "true_positive": 1,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "exception": {
+        "gold": 1,
+        "predicted": 1,
+        "true_positive": 1,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      }
+    },
+    "missing": [],
+    "spurious": [
+      "the quality lead must destroy temperature logs within 1 year of closure unless a product recall is open. || the quality lead must destroy temperature logs within 1 year of closure unless a product recall is open. || condition"
+    ]
+  },
+  "evidence_tests": {
+    "compiled": 25,
+    "coverage": 1.0,
+    "all_have_procedure": true
+  }
+}

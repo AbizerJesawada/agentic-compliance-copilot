@@ -1,0 +1,3 @@
+Suppliers notify us of confirmed breaches within 72 hours.
+
+Vendor operations retain access logs for 90 days.

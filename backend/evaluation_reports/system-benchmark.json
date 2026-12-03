@@ -1,0 +1,46 @@
+{
+  "benchmark": "System performance and recovery",
+  "python": "3.11.9",
+  "retrieval": {
+    "documents": 500,
+    "queries": 20,
+    "index_build_ms": 116.1,
+    "query_ms_p50": 253.84,
+    "query_ms_p95": 261.928,
+    "query_ms_mean": 254.77,
+    "documents_per_second": 1962.6
+  },
+  "fusion": {
+    "candidates": 40,
+    "queries": 20,
+    "fusion_ms_p50": 30.033,
+    "fusion_ms_p95": 31.438,
+    "fusion_ms_mean": 30.066
+  },
+  "obligations": {
+    "clauses": 200,
+    "obligations": 197,
+    "edges": 41,
+    "conflicts": 7,
+    "analysis_ms": 61.4,
+    "analysis_ms_per_clause": 0.307
+  },
+  "concurrency": {
+    "workers": 8,
+    "writes": 200,
+    "repetitions": 3,
+    "wall_ms_median": 2795.3,
+    "writes_per_second_median": 71.5,
+    "writes_per_second_min": 69.6,
+    "writes_per_second_max": 83.8,
+    "errors": 0
+  },
+  "recovery": {
+    "backup_ms": 19.1,
+    "verify_ms": 13.3,
+    "integrity_check": "ok",
+    "rows_source": 600,
+    "rows_restored": 600,
+    "lossless": true
+  }
+}

@@ -1,0 +1,11 @@
+Insurance Claims Handling Standard
+
+The Claims Handler must acknowledge every claim within 5 business days.
+The Claims Team must review the fraud screening report every month.
+The Claims Team must retain claim files for 10 years.
+The Claims Team must not destroy claim files that are subject to a regulatory hold.
+The Claims Team must obtain approval from the Compliance Team before destroying claim files.
+The Claims Team must destroy claim files within 2 years of closure.
+The Claims Team must notify the policyholder within 10 days of a coverage decision.
+The Claims Team must review the reinsurance summary annually.
+The Data Protection Officer must review the consent register every month.

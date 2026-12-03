@@ -1,0 +1,76 @@
+{
+  "benchmark": "Obligation graph benchmark v1",
+  "documents": 4,
+  "predicted_obligations": 19,
+  "gold_obligations": 19,
+  "extraction": {
+    "matched": 19,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "field_accuracy": {
+      "modality": 1.0,
+      "action": 1.0,
+      "actor": 1.0,
+      "deadline_hours": 1.0,
+      "exception": 1.0,
+      "deadline_text": 1.0
+    },
+    "unmatched_gold": [],
+    "unmatched_predicted": []
+  },
+  "conflicts": {
+    "predicted": 2,
+    "gold": 3,
+    "true_positive": 2,
+    "precision": 1.0,
+    "recall": 0.6667,
+    "f1": 0.8,
+    "missing": [
+      "the incident commander must notify the supervisory authority within 72 hours of confirming a personal data breach. || the processor must notify the controller within 24 hours of becoming aware of a personal data breach. || deadline"
+    ],
+    "spurious": []
+  },
+  "edges": {
+    "predicted_total": 11,
+    "predicted_by_kind": {
+      "condition": 6,
+      "dependency": 3,
+      "exception": 2
+    },
+    "evaluated_kinds": [
+      "dependency",
+      "exception"
+    ],
+    "gold": 5,
+    "true_positive": 5,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "by_kind": {
+      "dependency": {
+        "gold": 3,
+        "predicted": 3,
+        "true_positive": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "exception": {
+        "gold": 2,
+        "predicted": 2,
+        "true_positive": 2,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      }
+    },
+    "missing": [],
+    "spurious": []
+  },
+  "evidence_tests": {
+    "compiled": 19,
+    "coverage": 1.0,
+    "all_have_procedure": true
+  }
+}

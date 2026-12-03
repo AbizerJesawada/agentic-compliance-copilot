@@ -1,0 +1,11 @@
+Cloud Security Standard
+
+The Cloud Platform Owner must encrypt all customer data at rest using AES-256.
+The Security Operations Centre must review cloud audit logs daily.
+Administrators must not store access keys in source code repositories.
+The Cloud Platform Owner must rotate service credentials every 90 days.
+The Security Operations Centre must retain cloud audit logs for at least 12 months.
+The Security Operations Centre must notify the supervisory authority within 48 hours of confirming a personal data breach.
+Cloud engineers must:
+- Enable access logging on every storage bucket.
+- Tag every production resource with an owner.

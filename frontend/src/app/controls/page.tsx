@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   CheckCircle2,
   XCircle,
@@ -12,26 +12,15 @@ import {
 } from "lucide-react";
 import { ToastContainer, useToasts } from "@/components/Toast";
 import {
+  downloadExport,
   exportControlsUrl,
   getPendingControls,
   reviewControl as submitControlReview,
+  type ControlRecord,
 } from "@/lib/api";
 
-type Control = {
-  id: string;
-  control_name: string;
-  evidence: string;
-  recommendation: string;
-  status: string;
-  discovered_from_query: string;
-  created_at: string;
-  reviewed_at: string | null;
-  reviewer: string | null;
-  review_note: string | null;
-};
-
 export default function ControlsPage() {
-  const [controls, setControls] = useState<Control[]>([]);
+  const [controls, setControls] = useState<ControlRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [reviewingId, setReviewingId] = useState("");
@@ -40,26 +29,26 @@ export default function ControlsPage() {
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const { toasts, pushToast, dismissToast } = useToasts();
 
-  async function loadControls() {
-    setIsLoading(true);
-    setError("");
+  const loadControls = useCallback(async () => {
 
     try {
       const data = await getPendingControls(
         filter ?? undefined,
         searchQuery.trim() || undefined,
       );
+      setError("");
       setControls(data.controls);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load controls.");
     } finally {
       setIsLoading(false);
     }
-  }
+  }, [filter, searchQuery]);
 
   useEffect(() => {
-    void loadControls();
-  }, [filter, searchQuery]);
+    const timer = window.setTimeout(() => void loadControls(), 150);
+    return () => window.clearTimeout(timer);
+  }, [loadControls]);
 
   async function reviewControl(
     controlId: string,
@@ -101,13 +90,19 @@ export default function ControlsPage() {
         <div className="flex items-center gap-2">
           <a
             href={exportControlsUrl(filter ?? undefined)}
+            onClick={(event) => {
+              event.preventDefault();
+              void downloadExport(exportControlsUrl(filter ?? undefined), "controls.csv").catch(
+                (error: Error) => setError(error.message),
+              );
+            }}
             className="flex h-9 items-center gap-2 rounded-md border border-zinc-700 px-3 text-sm text-zinc-300 transition hover:bg-zinc-800"
           >
             <ArrowDownToLine size={15} /> Export CSV
           </a>
           <button
             type="button"
-            onClick={() => void loadControls()}
+            onClick={() => { setIsLoading(true); void loadControls(); }}
             className="flex h-9 items-center gap-2 rounded-md border border-zinc-700 px-3 text-sm text-zinc-300 transition hover:bg-zinc-800"
           >
             <RefreshCw size={15} />
@@ -191,6 +186,12 @@ export default function ControlsPage() {
                   <p className="mt-2 text-xs text-zinc-600">
                     From: {control.discovered_from_query}
                   </p>
+                  {control.source?.source_path && (
+                    <p className="mt-1 text-xs text-zinc-400">
+                      Source: {control.source.source_path.split(/[\\/]/).at(-1)}
+                      {control.source.chunk_index != null && ` · Chunk ${control.source.chunk_index + 1}`}
+                    </p>
+                  )}
                 </div>
 
                 <div className="shrink-0">

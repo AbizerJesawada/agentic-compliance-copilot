@@ -1,0 +1,56 @@
+[
+  {
+    "name": "reporting deadline and unrelated payroll",
+    "before": "Vendors must report confirmed data breaches within 72 hours.",
+    "after": "Vendors must report confirmed data breaches within 24 hours.",
+    "policies": {
+      "incident": "Vendors must report confirmed data breaches within 72 hours.",
+      "payroll": "The payroll team must process employee expenses within 10 days."
+    },
+    "expected": ["incident"]
+  },
+  {
+    "name": "supplier notification wording",
+    "before": "Vendors must report breaches within 72 hours.",
+    "after": "Vendors must report breaches within 24 hours.",
+    "policies": {
+      "incident": "Suppliers notify us of breaches within 72 hours.",
+      "physical": "Visitors must wear badges at all facilities."
+    },
+    "expected": ["incident"]
+  },
+  {
+    "name": "erasure wording",
+    "before": "Vendors must delete customer records within 60 days.",
+    "after": "Vendors must delete customer records within 30 days.",
+    "policies": {
+      "privacy": "Suppliers erase customer records within 60 days.",
+      "security": "Vendors must encrypt all laptops."
+    },
+    "expected": ["privacy"]
+  },
+  {
+    "name": "no applicable policy selected",
+    "before": "Vendors must encrypt sensitive customer data.",
+    "after": "Vendors must encrypt sensitive customer data using approved hardware.",
+    "policies": {"food": "The kitchen orders fresh groceries each morning."},
+    "expected": []
+  },
+  {
+    "name": "unchanged except formatting",
+    "before": "Vendors must report breaches within 72 hours.",
+    "after": "Vendors must report  breaches within 72 hours.",
+    "policies": {"incident": "Suppliers notify us of breaches within 72 hours."},
+    "expected": []
+  },
+  {
+    "name": "deletion and unrelated addition",
+    "before": "Facilities must maintain visitor logs.",
+    "after": "Finance must publish audited financial statements.",
+    "policies": {
+      "site": "Facilities maintain visitor logs at each entrance.",
+      "finance": "Finance publishes audited financial statements."
+    },
+    "expected": ["site", "finance"]
+  }
+]

@@ -1,0 +1,9 @@
+Marketing Consent Guideline
+
+The Marketing Team must obtain explicit consent for all promotional email sent to data subjects.
+The Marketing Team must not use pre-ticked boxes to obtain consent.
+The Data Protection Officer must review the consent register annually.
+The Marketing Team must remove contact details within 30 days of a withdrawal of consent.
+The Marketing Team may rely on legitimate interests for business-to-business communications where local law permits.
+The Data Protection Officer must notify the supervisory authority within 72 hours of confirming a personal data breach.
+Removal of marketing contact details is not required where a legal hold applies.

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { API_BASE_URL, apiFetch } from "@/lib/api";
 import {
   AlertCircle,
   CheckCircle2,
@@ -11,7 +12,6 @@ import {
 } from "lucide-react";
 import { ToastContainer, useToasts } from "@/components/Toast";
 
-const API_BASE_URL = "http://127.0.0.1:8000";
 
 type EvaluationReport = {
   report_id: string;
@@ -31,11 +31,9 @@ export default function EvaluationPage() {
   const { toasts, pushToast, dismissToast } = useToasts();
 
   async function loadReports() {
-    setIsLoading(true);
-    setError("");
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_BASE_URL}/documents/evaluation-reports`
       );
 
@@ -60,7 +58,8 @@ export default function EvaluationPage() {
   }
 
   useEffect(() => {
-    void loadReports();
+    const timer = window.setTimeout(() => void loadReports(), 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   async function runEvaluation() {
@@ -68,7 +67,7 @@ export default function EvaluationPage() {
     setError("");
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_BASE_URL}/documents/evaluate-rag`,
         { method: "POST" }
       );
@@ -126,7 +125,7 @@ export default function EvaluationPage() {
 
           <button
             type="button"
-            onClick={() => void loadReports()}
+            onClick={() => { setIsLoading(true); setError(""); void loadReports(); }}
             className="flex h-9 items-center gap-2 rounded-md border border-zinc-700 px-3 text-sm text-zinc-300 transition hover:bg-zinc-800"
           >
             <RefreshCw size={15} />

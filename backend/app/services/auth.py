@@ -1,3 +1,14 @@
+"""Workspace authentication with signed bearer tokens.
+
+There are no built-in credentials. Create accounts with
+``python -m app.create_user`` or provide ``COMPLIANCE_DEMO_PASSWORD`` to the
+explicit demo bootstrap script.
+"""
+
+from __future__ import annotations
+
+import base64
+import binascii
 import hashlib
 import hmac
 import json
@@ -6,89 +17,83 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-USERS_FILE = Path("users.json")
-# A local fallback keeps the demo easy to run. Set TOKEN_SECRET in .env when
-# sharing the app with other people.
-TOKEN_SECRET = os.getenv("TOKEN_SECRET", "local-compliance-copilot-secret")
-TOKEN_TTL_HOURS = 24
+from dotenv import load_dotenv
 
-DEFAULT_USERS = [
-    {
-        "username": "admin",
-        "password": "admin123",
-        "role": "admin",
-    },
-    {
-        "username": "reviewer",
-        "password": "review123",
-        "role": "reviewer",
-    },
-    {
-        "username": "analyst",
-        "password": "analyst123",
-        "role": "analyst",
-    },
-]
+from app.core.config import settings
+
+load_dotenv()
+
+USERS_FILE = settings.users_file
+TOKEN_SECRET = settings.resolved_token_secret()
+TOKEN_TTL_HOURS = settings.token_ttl_hours
+MIN_PASSWORD_LENGTH = 12
+
+# A fixed dummy hash keeps failed-login timing close to a successful lookup.
+_DUMMY_HASH = "scrypt$" + ("0" * 32) + "$" + ("0" * 128)
 
 
 def hash_password(password: str) -> str:
-    salt = secrets.token_hex(16)
-    digest = hashlib.sha256(f"{salt}:{password}".encode()).hexdigest()
-
-    return f"{salt}${digest}"
+    salt = secrets.token_bytes(16)
+    digest = hashlib.scrypt(password.encode(), salt=salt, n=16384, r=8, p=1)
+    return f"scrypt${salt.hex()}${digest.hex()}"
 
 
 def verify_password(password: str, stored_hash: str) -> bool:
-    salt, digest = stored_hash.split("$")
-    computed = hashlib.sha256(f"{salt}:{password}".encode()).hexdigest()
-
+    try:
+        if stored_hash.startswith("scrypt$"):
+            _, salt, digest = stored_hash.split("$")
+            computed = hashlib.scrypt(
+                password.encode(), salt=bytes.fromhex(salt), n=16384, r=8, p=1,
+            ).hex()
+        else:
+            salt, digest = stored_hash.split("$")
+            computed = hashlib.sha256(f"{salt}:{password}".encode()).hexdigest()
+    except (ValueError, TypeError):
+        return False
     return hmac.compare_digest(computed, digest)
+
+
+def validate_password(password: str) -> None:
+    if len(password) < MIN_PASSWORD_LENGTH:
+        raise ValueError(f"Password must contain at least {MIN_PASSWORD_LENGTH} characters.")
+    if password.lower() in {"password1234", "admin1234567", "changeme1234"}:
+        raise ValueError("Choose a password that is not a common default.")
 
 
 def load_users() -> list[dict]:
     if not USERS_FILE.exists():
-        users = []
-        for user in DEFAULT_USERS:
-            users.append(
-                {
-                    "username": user["username"],
-                    "password_hash": hash_password(user["password"]),
-                    "role": user["role"],
-                }
-            )
-
-        USERS_FILE.parent.mkdir(exist_ok=True)
-        USERS_FILE.write_text(
-            json.dumps(users, indent=2, ensure_ascii=False),
-            encoding="utf-8",
-        )
-
-        return users
-
-    return json.loads(USERS_FILE.read_text(encoding="utf-8"))
+        return []
+    payload = json.loads(USERS_FILE.read_text(encoding="utf-8"))
+    return payload if isinstance(payload, list) else []
 
 
 def save_users(users: list[dict]) -> None:
+    USERS_FILE.parent.mkdir(parents=True, exist_ok=True)
     USERS_FILE.write_text(
         json.dumps(users, indent=2, ensure_ascii=False),
         encoding="utf-8",
     )
 
 
+def create_user(username: str, password: str, role: str) -> dict:
+    validate_password(password)
+    if role not in {"analyst", "reviewer", "admin"}:
+        raise ValueError("Role must be analyst, reviewer, or admin.")
+    users = [user for user in load_users() if user.get("username") != username]
+    record = {"username": username, "role": role, "password_hash": hash_password(password)}
+    users.append(record)
+    save_users(users)
+    return {"username": username, "role": role}
+
+
 def authenticate_user(username: str, password: str) -> dict | None:
     users = load_users()
-
-    for user in users:
-        if user["username"] == username and verify_password(
-            password,
-            user["password_hash"],
-        ):
-            return {
-                "username": user["username"],
-                "role": user["role"],
-            }
-
-    return None
+    candidate = next((user for user in users if user.get("username") == username), None)
+    stored_hash = candidate["password_hash"] if candidate else _DUMMY_HASH
+    valid = verify_password(password, stored_hash)
+    if not candidate or not valid:
+        return None
+    return {"username": candidate["username"], "role": candidate["role"]}
 
 
 def create_token(username: str, role: str) -> str:
@@ -99,14 +104,14 @@ def create_token(username: str, role: str) -> str:
             datetime.now(timezone.utc) + timedelta(hours=TOKEN_TTL_HOURS)
         ).isoformat(),
     }
-
-    encoded_payload = json.dumps(payload, sort_keys=True)
+    encoded_payload = base64.urlsafe_b64encode(
+        json.dumps(payload, sort_keys=True).encode(),
+    ).decode("ascii")
     signature = hmac.new(
         TOKEN_SECRET.encode(),
         encoded_payload.encode(),
         hashlib.sha256,
     ).hexdigest()
-
     return f"{signature}.{encoded_payload}"
 
 
@@ -115,23 +120,35 @@ def verify_token(token: str) -> dict | None:
         signature, encoded_payload = token.split(".", 1)
     except (ValueError, AttributeError):
         return None
-
+    if not signature.isascii() or not encoded_payload.isascii():
+        return None
     expected_signature = hmac.new(
         TOKEN_SECRET.encode(),
         encoded_payload.encode(),
         hashlib.sha256,
     ).hexdigest()
-
     if not hmac.compare_digest(signature, expected_signature):
         return None
-
     try:
-        payload = json.loads(encoded_payload)
+        payload = json.loads(base64.urlsafe_b64decode(encoded_payload))
         expires_at = datetime.fromisoformat(payload["expires_at"])
-    except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+    except (binascii.Error, KeyError, TypeError, ValueError):
         return None
-
-    if datetime.now(timezone.utc) > expires_at:
+    if expires_at.tzinfo is None or datetime.now(timezone.utc) >= expires_at:
         return None
-
     return payload
+
+
+def bootstrap_demo_users() -> list[dict]:
+    """Create the three demo roles only when an explicit password is supplied."""
+    password = os.getenv("COMPLIANCE_DEMO_PASSWORD", "")
+    if not password:
+        raise RuntimeError("Set COMPLIANCE_DEMO_PASSWORD to create demo accounts.")
+    validate_password(password)
+    users = load_users()
+    existing = {user.get("username") for user in users}
+    for username, role in (("admin", "admin"), ("reviewer", "reviewer"), ("analyst", "analyst")):
+        if username not in existing:
+            users.append({"username": username, "role": role, "password_hash": hash_password(password)})
+    save_users(users)
+    return [{"username": user["username"], "role": user["role"]} for user in users]

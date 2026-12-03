@@ -1,0 +1,50 @@
+[
+  {
+    "id": "dev-01",
+    "claim": "Payroll records are backed up daily.",
+    "passage": "A daily backup log lists all payroll records.",
+    "label": "supports"
+  },
+  {
+    "id": "dev-02",
+    "claim": "Payroll records are backed up daily.",
+    "passage": "The payroll backup ran weekly throughout the period.",
+    "label": "contradicts"
+  },
+  {
+    "id": "dev-03",
+    "claim": "Quarterly access reviews were completed.",
+    "passage": "Quarterly access reviews are mandatory.",
+    "label": "insufficient"
+  },
+  {
+    "id": "dev-04",
+    "claim": "All contractors use MFA.",
+    "passage": "Contractors on the test network may use password-only access.",
+    "label": "scope_exception"
+  },
+  {
+    "id": "dev-05",
+    "claim": "All invoices were approved.",
+    "passage": "The register records invoices as cleared, a term used for either approval or receipt.",
+    "label": "ambiguous"
+  },
+  {
+    "id": "dev-06",
+    "claim": "Customer data is encrypted.",
+    "passage": "The handbook describes office parking.",
+    "label": "irrelevant"
+  },
+  {
+    "id": "dev-07",
+    "claim": "Terminated users lost access in 24 hours.",
+    "passage": "The leaver report confirms disablement in 12 hours for all departures.",
+    "label": "supports"
+  },
+  {
+    "id": "dev-08",
+    "claim": "Audit logs are kept for 365 days.",
+    "passage": "The archive drops audit logs after 90 days.",
+    "label": "contradicts"
+  }
+]

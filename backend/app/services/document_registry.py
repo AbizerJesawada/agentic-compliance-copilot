@@ -1,27 +1,95 @@
+"""Document registry backed by a normalized SQLite table.
+
+The public API is unchanged. A legacy ``document_registry/documents.json`` (or
+the workspace_state key ``documents``) is imported exactly once, the first time
+the table is touched, so upgrades do not lose existing documents.
+"""
+
+from __future__ import annotations
+
 import json
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
+from app.core.config import settings
+from app.core.migrations import ensure_schema_objects, legacy_imported, mark_legacy_imported
+from app.core.workspace_store import load_state, transaction
+from app.services.audit_trail import append_audit
 
-REGISTRY_DIR = Path("document_registry")
+REGISTRY_DIR = settings.data_dir / "document_registry"
 REGISTRY_FILE = REGISTRY_DIR / "documents.json"
+
+COLUMNS = (
+    "id", "owner", "original_filename", "saved_filename", "file_path",
+    "extracted_text_path", "chunks_path", "size_bytes", "character_count",
+    "status", "version", "created_at", "superseded_by",
+)
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _row_to_dict(row) -> dict:
+    document = dict(zip(COLUMNS, row))
+    for key in ("size_bytes", "character_count", "version"):
+        document[key] = int(document[key] or 0)
+    return document
+
+
+def _legacy_entries(db) -> list[dict]:
+    if REGISTRY_FILE.is_file():
+        try:
+            entries = json.loads(REGISTRY_FILE.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            entries = []
+        if isinstance(entries, list):
+            return entries
+    try:
+        return load_state(db, "documents", REGISTRY_FILE)
+    except (OSError, ValueError):
+        return []
+
+
+def _ensure(db) -> None:
+    ensure_schema_objects(db, 3, 7)
+    if legacy_imported(db, "documents"):
+        return
+    for entry in _legacy_entries(db):
+        if not entry.get("id"):
+            continue
+        db.execute(
+            "INSERT OR IGNORE INTO documents (id, owner, original_filename, saved_filename, "
+            "file_path, extracted_text_path, chunks_path, size_bytes, character_count, "
+            "status, version, created_at, superseded_by) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                entry["id"],
+                entry.get("owner") or "legacy",
+                entry.get("original_filename") or "unknown",
+                entry.get("saved_filename"),
+                entry.get("file_path") or "",
+                entry.get("extracted_text_path") or "",
+                entry.get("chunks_path"),
+                int(entry.get("size_bytes") or 0),
+                int(entry.get("character_count") or 0),
+                entry.get("status") or "uploaded",
+                int(entry.get("version") or 1),
+                entry.get("created_at") or _now(),
+                entry.get("superseded_by"),
+            ),
+        )
+    mark_legacy_imported(db, "documents")
 
 
 def load_registry() -> list[dict]:
-    if not REGISTRY_FILE.exists():
-        return []
-
-    return json.loads(REGISTRY_FILE.read_text(encoding="utf-8"))
-
-
-def save_registry(documents: list[dict]) -> None:
-    REGISTRY_DIR.mkdir(exist_ok=True)
-
-    REGISTRY_FILE.write_text(
-        json.dumps(documents, indent=2, ensure_ascii=False),
-        encoding="utf-8",
-    )
+    with transaction() as db:
+        _ensure(db)
+        rows = db.execute(
+            f"SELECT {', '.join(COLUMNS)} FROM documents ORDER BY created_at, id"
+        ).fetchall()
+        return [_row_to_dict(row) for row in rows]
 
 
 def register_document(
@@ -32,14 +100,31 @@ def register_document(
     chunks_path: Path | None,
     size_bytes: int,
     character_count: int,
+    owner: str,
 ) -> dict:
-    documents = load_registry()
+    with transaction() as db:
+        return _register_document(
+            db, original_filename, saved_filename, file_path, extracted_text_path,
+            chunks_path, size_bytes, character_count, owner,
+        )
 
-    previous_version = get_previous_version(documents, original_filename)
-    version = (previous_version or {}).get("version", 0) + 1
+
+def _register_document(
+    db, original_filename: str, saved_filename: str, file_path: Path,
+    extracted_text_path: Path, chunks_path: Path | None, size_bytes: int,
+    character_count: int, owner: str,
+) -> dict:
+    _ensure(db)
+    previous = db.execute(
+        "SELECT id, version FROM documents WHERE owner = ? AND original_filename = ? "
+        "ORDER BY version DESC LIMIT 1",
+        (owner, original_filename),
+    ).fetchone()
+    version = (previous[1] if previous else 0) + 1
 
     document = {
         "id": str(uuid4()),
+        "owner": owner,
         "original_filename": original_filename,
         "saved_filename": saved_filename,
         "file_path": str(file_path),
@@ -49,36 +134,37 @@ def register_document(
         "character_count": character_count,
         "status": "indexed" if chunks_path else "uploaded",
         "version": version,
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": _now(),
+        "superseded_by": None,
     }
 
-    if version > 1:
-        previous_version["superseded_by"] = document["id"]
-        previous_version["status"] = "superseded"
+    if previous:
+        db.execute(
+            "UPDATE documents SET superseded_by = ?, status = 'superseded' WHERE id = ?",
+            (document["id"], previous[0]),
+        )
 
-    documents.append(document)
-    save_registry(documents)
-
+    db.execute(
+        f"INSERT INTO documents ({', '.join(COLUMNS)}) VALUES ({', '.join('?' * len(COLUMNS))})",
+        tuple(document[column] for column in COLUMNS),
+    )
     return document
 
 
 def get_previous_version(
     documents: list[dict],
     original_filename: str,
+    owner: str | None = None,
 ) -> dict | None:
-    matching_documents = [
+    matching = [
         document
         for document in documents
         if document.get("original_filename") == original_filename
+        and (owner is None or document.get("owner") == owner)
     ]
-
-    if not matching_documents:
+    if not matching:
         return None
-
-    return max(
-        matching_documents,
-        key=lambda document: document.get("version", 0),
-    )
+    return max(matching, key=lambda document: document.get("version", 0))
 
 
 def list_documents() -> list[dict]:
@@ -86,31 +172,44 @@ def list_documents() -> list[dict]:
 
 
 def get_document(document_id: str) -> dict | None:
-    documents = load_registry()
-
-    for document in documents:
-        if document["id"] == document_id:
-            return document
-
-    return None
+    with transaction() as db:
+        _ensure(db)
+        row = db.execute(
+            f"SELECT {', '.join(COLUMNS)} FROM documents WHERE id = ?", (document_id,),
+        ).fetchone()
+        return _row_to_dict(row) if row else None
 
 
 def delete_document(document_id: str) -> bool:
-    documents = load_registry()
-    updated_documents = [
-        document
-        for document in documents
-        if document["id"] != document_id
-    ]
+    with transaction() as db:
+        return _delete_document(db, document_id)
 
-    if len(updated_documents) == len(documents):
+
+def record_index_recovery(document_id: str, chunks_path: Path, username: str, count: int) -> bool:
+    with transaction() as db:
+        _ensure(db)
+        result = db.execute(
+            "UPDATE documents SET chunks_path = ?, status = 'indexed' "
+            "WHERE id = ? AND status = 'uploaded'",
+            (str(chunks_path), document_id),
+        )
+        if result.rowcount != 1:
+            return False
+        append_audit(db, "document.index_recovered", username, {
+            "document_id": document_id, "indexed_count": count,
+        })
+        return True
+
+
+def _delete_document(db, document_id: str) -> bool:
+    _ensure(db)
+    result = db.execute("DELETE FROM documents WHERE id = ?", (document_id,))
+    if result.rowcount != 1:
         return False
-
-    for document in updated_documents:
-        if document.get("superseded_by") == document_id:
-            document["superseded_by"] = None
-            document["status"] = "indexed"
-
-    save_registry(updated_documents)
-
+    db.execute(
+        "UPDATE documents SET superseded_by = NULL, "
+        "status = CASE WHEN chunks_path IS NULL THEN 'uploaded' ELSE 'indexed' END "
+        "WHERE superseded_by = ?",
+        (document_id,),
+    )
     return True

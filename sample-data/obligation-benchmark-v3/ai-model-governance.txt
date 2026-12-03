@@ -1,0 +1,9 @@
+AI Model Governance Standard
+
+The Model Risk Committee must approve every high-risk model before deployment.
+The Model Risk Committee must review the model risk assessment every 6 months.
+The Model Owner must document training data provenance for each model.
+The Model Owner must not deploy a model that has not passed bias testing.
+The Model Owner may rely on existing evaluation evidence where the model architecture is unchanged.
+The Model Owner must retain model evaluation records for at least 3 years.
+The Model Risk Committee must review the model inventory every quarter.

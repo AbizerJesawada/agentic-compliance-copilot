@@ -1,0 +1,53 @@
+[
+  {
+    "id": "offboarding-conflict",
+    "claim": "All terminated accounts were disabled within 24 hours.",
+    "finding": "conflicting_evidence",
+    "sources": [
+      ["export", "2026-06-30", "The complete April through June offboarding export shows that all terminated accounts were disabled within 24 hours.", "supports"],
+      ["exception", "2026-06-16", "The terminated account K-1 was not disabled for 52 hours.", "contradicts"],
+      ["office", "2026-06-15", "The office rearranged its furniture on June 15.", null]
+    ]
+  },
+  {
+    "id": "prior-period-only",
+    "claim": "Vendor access reviews took place in the review period.",
+    "finding": "no_dated_evidence_in_period",
+    "sources": [
+      ["previous-review", "2026-03-31", "Vendor access reviews were completed in March.", "insufficient"]
+    ]
+  },
+  {
+    "id": "procedure-versus-completion",
+    "claim": "Privileged access reviews were completed for every administrator.",
+    "finding": "insufficient_evidence",
+    "sources": [
+      ["policy", "2026-04-01", "Privileged access reviews must be completed for every administrator.", "insufficient"]
+    ]
+  },
+  {
+    "id": "bounded-synonym-expansion",
+    "claim": "The vendor did report the outage.",
+    "finding": "potential_support",
+    "sources": [
+      ["operations", "2026-05-03", "The supplier's notification concerned the outage.", "supports"],
+      ["inventory", "2026-05-03", "The vendor updated the printer inventory.", null]
+    ]
+  },
+  {
+    "id": "missing-evidence",
+    "claim": "The company archived signed access approvals.",
+    "finding": "insufficient_evidence",
+    "sources": [
+      ["logistics", null, "The quarterly lunch menu was published.", null]
+    ]
+  },
+  {
+    "id": "negated-coverage",
+    "claim": "Backups include all payroll records.",
+    "finding": "potential_contradiction",
+    "sources": [
+      ["backup-log", "2026-04-01", "Backups excluded payroll records during the April run.", "contradicts"]
+    ]
+  }
+]

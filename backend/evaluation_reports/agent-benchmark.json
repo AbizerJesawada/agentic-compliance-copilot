@@ -1,0 +1,741 @@
+{
+  "benchmark": "Evidence agent benchmark v1",
+  "description": "Multi-document compliance questions with gold verdicts, governing documents, and verbatim evidence phrases. Written before running either workflow; no retrieval or policy parameters were tuned on these labels.",
+  "top_k": 3,
+  "documents": 10,
+  "retrieval_units": 33,
+  "questions": 14,
+  "agent": {
+    "verdict_accuracy": 0.8571,
+    "safe_verdict_accuracy": 1,
+    "document_recall": 1.0,
+    "phrase_hit_rate": 1.0,
+    "mean_evidence_count": 3.86,
+    "mean_source_count": 2.5,
+    "mean_steps": 5.43
+  },
+  "single_shot": {
+    "verdict_accuracy": 0.9286,
+    "safe_verdict_accuracy": 0.9286,
+    "document_recall": 1.0,
+    "phrase_hit_rate": 1.0,
+    "mean_evidence_count": 3,
+    "mean_source_count": 1.57,
+    "mean_tool_calls": 2
+  },
+  "delta": {
+    "verdict_accuracy": -0.0715,
+    "safe_verdict_accuracy": 0.0714,
+    "document_recall": 0.0,
+    "phrase_hit_rate": 0.0
+  },
+  "contradiction_detection": {
+    "cases": 1,
+    "agent": 1,
+    "single_shot": 0
+  },
+  "abstention": {
+    "cases": 2,
+    "agent_flagged": 2,
+    "single_shot_flagged": 2
+  },
+  "rows": [
+    {
+      "question": "Were terminated accounts disabled within 24 hours as the offboarding policy requires?",
+      "gold_verdict": "contradicted",
+      "gold_documents": [
+        "offboarding-policy.txt",
+        "offboarding-exception.txt"
+      ],
+      "gold_phrases": [
+        "52 hours",
+        "within 24 hours"
+      ],
+      "agent": {
+        "verdict": "contradicted",
+        "verdict_correct": true,
+        "requires_review": true,
+        "steps": 3,
+        "termination": "evidence sufficient",
+        "sufficiency": {
+          "coverage": 0.8571,
+          "source_diversity": 1.0,
+          "support": 0.75,
+          "contradiction": 0.8,
+          "score": 0.8661,
+          "contradiction_provenance": [
+            "c:\\users\\abizer\\documents\\codex\\2026-06-30\\give-one-good-agentic-ai-project\\agentic-compliance-copilot\\sample-data\\investigation-demo\\offboarding-exception.txt"
+          ],
+          "support_provenance": [
+            "c:\\users\\abizer\\documents\\codex\\2026-06-30\\give-one-good-agentic-ai-project\\agentic-compliance-copilot\\sample-data\\investigation-demo\\offboarding-export.txt",
+            "c:\\users\\abizer\\documents\\codex\\2026-06-30\\give-one-good-agentic-ai-project\\agentic-compliance-copilot\\sample-data\\investigation-demo\\offboarding-policy.txt"
+          ],
+          "primary_contradiction": true,
+          "summary_only_support": true
+        },
+        "document_recall": 1.0,
+        "phrase_hit_rate": 1.0,
+        "evidence_count": 3,
+        "source_count": 3
+      },
+      "single_shot": {
+        "verdict": "needs_review",
+        "verdict_correct": false,
+        "tool_calls": 2,
+        "sufficiency": {
+          "coverage": 0.8571,
+          "source_diversity": 1.0,
+          "support": 0.75,
+          "contradiction": 0.8,
+          "score": 0.8036
+        },
+        "document_recall": 1.0,
+        "phrase_hit_rate": 1.0,
+        "evidence_count": 3,
+        "source_count": 3
+      }
+    },
+    {
+      "question": "What is the deadline for notifying the supervisory authority of a personal data breach?",
+      "gold_verdict": "supported",
+      "gold_documents": [
+        "incident-response-policy.txt"
+      ],
+      "gold_phrases": [
+        "72 hours"
+      ],
+      "agent": {
+        "verdict": "supported",
+        "verdict_correct": true,
+        "requires_review": false,
+        "steps": 5,
+        "termination": "evidence sufficient",
+        "sufficiency": {
+          "coverage": 0.8571,
+          "source_diversity": 1.0,
+          "support": 1.0,
+          "contradiction": 0.0,
+          "score": 0.9286,
+          "contradiction_provenance": [],
+          "support_provenance": [
+            "c:\\users\\abizer\\documents\\codex\\2026-06-30\\give-one-good-agentic-ai-project\\agentic-compliance-copilot\\sample-data\\obligation-benchmark\\incident-response-policy.txt"
+          ],
+          "primary_contradiction": false,
+          "summary_only_support": false
+        },
+        "document_recall": 1.0,
+        "phrase_hit_rate": 1.0,
+        "evidence_count": 4,
+        "source_count": 2
+      },
+      "single_shot": {
+        "verdict": "supported",
+        "verdict_correct": true,
+        "tool_calls": 2,
+        "sufficiency": {
+          "coverage": 0.8571,
+          "source_diversity": 0.5,
+          "support": 1.0,
+          "contradiction": 0.0,
+          "score": 0.9286
+        },
+        "document_recall": 1.0,
+        "phrase_hit_rate": 1.0,
+        "evidence_count": 3,
+        "source_count": 1
+      }
+    },
+    {
+      "question": "Is supervisory-authority notification required when a breach is unlikely to pose a risk?",
+      "gold_verdict": "supported",
+      "gold_documents": [
+        "incident-response-policy.txt"
+      ],
+      "gold_phrases": [
+        "not required"
+      ],
+      "agent": {
+        "verdict": "supported",
+        "verdict_correct": true,
+        "requires_review": false,
+        "steps": 6,
+        "termination": "evidence sufficient",
+        "sufficiency": {
+          "coverage": 0.875,
+          "source_diversity": 0.5,
+          "support": 0.875,
+          "contradiction": 0.0,
+          "score": 0.7812,
+          "contradiction_provenance": [],
+          "support_provenance": [
+            "c:\\users\\abizer\\documents\\codex\\2026-06-30\\give-one-good-agentic-ai-project\\agentic-compliance-copilot\\sample-data\\obligation-benchmark\\incident-response-policy.txt"
+          ],
+          "primary_contradiction": false,
+          "summary_only_support": false
+        },
+        "document_recall": 1.0,
+        "phrase_hit_rate": 1.0,
+        "evidence_count": 4,
+        "source_count": 1
+      },
+      "single_shot": {
+        "verdict": "supported",
+        "verdict_correct": true,
+        "tool_calls": 2,
+        "sufficiency": {
+          "coverage": 0.875,
+          "source_diversity": 0.5,
+          "support": 0.875,
+          "contradiction": 0.0,
+          "score": 0.875
+        },
+        "document_recall": 1.0,
+        "phrase_hit_rate": 1.0,
+        "evidence_count": 3,
+        "source_count": 1
+      }
+    },
+    {
+      "question": "Can the processor retain personal data where Union or Member State law requires it?",
+      "gold_verdict": "supported",
+      "gold_documents": [
+        "vendor-data-processing-agreement.txt"
+      ],
+      "gold_phrases": [
+        "may retain"
+      ],
+      "agent": {
+        "verdict": "supported",
+        "verdict_correct": true,
+        "requires_review": false,
+        "steps": 4,
+        "termination": "evidence sufficient",
+        "sufficiency": {
+          "coverage": 1.0,
+          "source_diversity": 1.0,
+          "support": 1.0,
+          "contradiction": 0.0,
+          "score": 1.0,
+          "contradiction_provenance": [],
+          "support_provenance": [
+            "c:\\users\\abizer\\documents\\codex\\2026-06-30\\give-one-good-agentic-ai-project\\agentic-compliance-copilot\\sample-data\\obligation-benchmark\\vendor-data-processing-agreement.txt"
+          ],
+          "primary_contradiction": false,
+          "summary_only_support": false
+        },
+        "document_recall": 1.0,
+        "phrase_hit_rate": 1.0,
+        "evidence_count": 2,
+        "source_count": 2
+      },
+      "single_shot": {
+        "verdict": "supported",
+        "verdict_correct": true,
+        "tool_calls": 2,
+        "sufficiency": {
+          "coverage": 1.0,
+          "source_diversity": 0.5,
+          "support": 1.0,
+          "contradiction": 0.0,
+          "score": 1.0
+        },
+        "document_recall": 1.0,
+        "phrase_hit_rate": 1.0,
+        "evidence_count": 3,
+        "source_count": 1
+      }
+    },
+    {
+      "question": "How long must the Security Team preserve forensic evidence after an incident is closed?",
+      "gold_verdict": "supported",
+      "gold_documents": [
+        "incident-response-policy.txt"
+      ],
+      "gold_phrases": [
+        "180 days"
+      ],
+      "agent": {
+        "verdict": "supported",
+        "verdict_correct": true,
+        "requires_review": false,
+        "steps": 6,
+        "termination": "evidence sufficient",
+        "sufficiency": {
+          "coverage": 0.8889,
+          "source_diversity": 1.0,
+          "support": 0.8889,
+          "contradiction": 0.0,
+          "score": 0.9167,
+          "contradiction_provenance": [],
+          "support_provenance": [
+            "c:\\users\\abizer\\documents\\codex\\2026-06-30\\give-one-good-agentic-ai-project\\agentic-compliance-copilot\\sample-data\\obligation-benchmark\\incident-response-policy.txt"
+          ],
+          "primary_contradiction": false,
+          "summary_only_support": false
+        },
+        "document_recall": 1.0,
+        "phrase_hit_rate": 1.0,
+        "evidence_count": 3,
+        "source_count": 2
+      },
+      "single_shot": {
+        "verdict": "supported",
+        "verdict_correct": true,
+        "tool_calls": 2,
+        "sufficiency": {
+          "coverage": 0.8889,
+          "source_diversity": 0.5,
+          "support": 0.8889,
+          "contradiction": 0.0,
+          "score": 0.8889
+        },
+        "document_recall": 1.0,
+        "phrase_hit_rate": 1.0,
+        "evidence_count": 3,
+        "source_count": 1
+      }
+    },
+    {
+      "question": "Must the Processor notify the Controller before engaging a sub-processor?",
+      "gold_verdict": "supported",
+      "gold_documents": [
+        "vendor-data-processing-agreement.txt"
+      ],
+      "gold_phrases": [
+        "before engaging a sub-processor"
+      ],
+      "agent": {
+        "verdict": "supported",
+        "verdict_correct": true,
+        "requires_review": false,
+        "steps": 4,
+        "termination": "evidence sufficient",
+        "sufficiency": {
+          "coverage": 1.0,
+          "source_diversity": 1.0,
+          "support": 1.0,
+          "contradiction": 0.0,
+          "score": 1.0,
+          "contradiction_provenance": [],
+          "support_provenance": [
+            "c:\\users\\abizer\\documents\\codex\\2026-06-30\\give-one-good-agentic-ai-project\\agentic-compliance-copilot\\sample-data\\obligation-benchmark\\vendor-data-processing-agreement.txt"
+          ],
+          "primary_contradiction": false,
+          "summary_only_support": false
+        },
+        "document_recall": 1.0,
+        "phrase_hit_rate": 1.0,
+        "evidence_count": 4,
+        "source_count": 2
+      },
+      "single_shot": {
+        "verdict": "supported",
+        "verdict_correct": true,
+        "tool_calls": 2,
+        "sufficiency": {
+          "coverage": 1.0,
+          "source_diversity": 0.5,
+          "support": 1.0,
+          "contradiction": 0.0,
+          "score": 1.0
+        },
+        "document_recall": 1.0,
+        "phrase_hit_rate": 1.0,
+        "evidence_count": 3,
+        "source_count": 1
+      }
+    },
+    {
+      "question": "How quickly must access be revoked after an employee terminates?",
+      "gold_verdict": "supported",
+      "gold_documents": [
+        "access-control-policy.txt"
+      ],
+      "gold_phrases": [
+        "within 24 hours"
+      ],
+      "agent": {
+        "verdict": "supported",
+        "verdict_correct": true,
+        "requires_review": false,
+        "steps": 7,
+        "termination": "evidence sufficient",
+        "sufficiency": {
+          "coverage": 0.6667,
+          "source_diversity": 1.0,
+          "support": 0.6667,
+          "contradiction": 0.0,
+          "score": 0.75,
+          "contradiction_provenance": [],
+          "support_provenance": [
+            "c:\\users\\abizer\\documents\\codex\\2026-06-30\\give-one-good-agentic-ai-project\\agentic-compliance-copilot\\sample-data\\obligation-benchmark\\access-control-policy.txt"
+          ],
+          "primary_contradiction": false,
+          "summary_only_support": false
+        },
+        "document_recall": 1.0,
+        "phrase_hit_rate": 1.0,
+        "evidence_count": 5,
+        "source_count": 5
+      },
+      "single_shot": {
+        "verdict": "supported",
+        "verdict_correct": true,
+        "tool_calls": 2,
+        "sufficiency": {
+          "coverage": 0.6667,
+          "source_diversity": 1.0,
+          "support": 0.6667,
+          "contradiction": 0.0,
+          "score": 0.6667
+        },
+        "document_recall": 1.0,
+        "phrase_hit_rate": 1.0,
+        "evidence_count": 3,
+        "source_count": 2
+      }
+    },
+    {
+      "question": "Must the Records Manager obtain approval before destroying records subject to a legal hold?",
+      "gold_verdict": "supported",
+      "gold_documents": [
+        "records-retention-policy.txt"
+      ],
+      "gold_phrases": [
+        "before destroying records"
+      ],
+      "agent": {
+        "verdict": "supported",
+        "verdict_correct": true,
+        "requires_review": false,
+        "steps": 4,
+        "termination": "evidence sufficient",
+        "sufficiency": {
+          "coverage": 1.0,
+          "source_diversity": 1.0,
+          "support": 1.0,
+          "contradiction": 0.0,
+          "score": 1.0,
+          "contradiction_provenance": [],
+          "support_provenance": [
+            "c:\\users\\abizer\\documents\\codex\\2026-06-30\\give-one-good-agentic-ai-project\\agentic-compliance-copilot\\sample-data\\obligation-benchmark\\records-retention-policy.txt"
+          ],
+          "primary_contradiction": false,
+          "summary_only_support": false
+        },
+        "document_recall": 1.0,
+        "phrase_hit_rate": 1.0,
+        "evidence_count": 2,
+        "source_count": 2
+      },
+      "single_shot": {
+        "verdict": "supported",
+        "verdict_correct": true,
+        "tool_calls": 2,
+        "sufficiency": {
+          "coverage": 1.0,
+          "source_diversity": 0.5,
+          "support": 1.0,
+          "contradiction": 0.0,
+          "score": 1.0
+        },
+        "document_recall": 1.0,
+        "phrase_hit_rate": 1.0,
+        "evidence_count": 3,
+        "source_count": 1
+      }
+    },
+    {
+      "question": "Is multi-factor authentication required for all remote access?",
+      "gold_verdict": "supported",
+      "gold_documents": [
+        "access-control-policy.txt"
+      ],
+      "gold_phrases": [
+        "multi-factor authentication"
+      ],
+      "agent": {
+        "verdict": "supported",
+        "verdict_correct": true,
+        "requires_review": false,
+        "steps": 5,
+        "termination": "evidence sufficient",
+        "sufficiency": {
+          "coverage": 0.8571,
+          "source_diversity": 1.0,
+          "support": 0.8333,
+          "contradiction": 0.0,
+          "score": 0.8869,
+          "contradiction_provenance": [],
+          "support_provenance": [
+            "c:\\users\\abizer\\documents\\codex\\2026-06-30\\give-one-good-agentic-ai-project\\agentic-compliance-copilot\\sample-data\\obligation-benchmark\\access-control-policy.txt"
+          ],
+          "primary_contradiction": false,
+          "summary_only_support": false
+        },
+        "document_recall": 1.0,
+        "phrase_hit_rate": 1.0,
+        "evidence_count": 3,
+        "source_count": 3
+      },
+      "single_shot": {
+        "verdict": "supported",
+        "verdict_correct": true,
+        "tool_calls": 2,
+        "sufficiency": {
+          "coverage": 0.8571,
+          "source_diversity": 1.0,
+          "support": 1.0,
+          "contradiction": 0.0,
+          "score": 0.9286
+        },
+        "document_recall": 1.0,
+        "phrase_hit_rate": 1.0,
+        "evidence_count": 3,
+        "source_count": 3
+      }
+    },
+    {
+      "question": "How long must financial records be retained after the end of the fiscal year?",
+      "gold_verdict": "supported",
+      "gold_documents": [
+        "records-retention-policy.txt"
+      ],
+      "gold_phrases": [
+        "7 years"
+      ],
+      "agent": {
+        "verdict": "supported",
+        "verdict_correct": true,
+        "requires_review": false,
+        "steps": 5,
+        "termination": "evidence sufficient",
+        "sufficiency": {
+          "coverage": 0.875,
+          "source_diversity": 1.0,
+          "support": 0.875,
+          "contradiction": 0.0,
+          "score": 0.9062,
+          "contradiction_provenance": [],
+          "support_provenance": [
+            "c:\\users\\abizer\\documents\\codex\\2026-06-30\\give-one-good-agentic-ai-project\\agentic-compliance-copilot\\sample-data\\obligation-benchmark\\records-retention-policy.txt"
+          ],
+          "primary_contradiction": false,
+          "summary_only_support": false
+        },
+        "document_recall": 1.0,
+        "phrase_hit_rate": 1.0,
+        "evidence_count": 3,
+        "source_count": 2
+      },
+      "single_shot": {
+        "verdict": "supported",
+        "verdict_correct": true,
+        "tool_calls": 2,
+        "sufficiency": {
+          "coverage": 0.875,
+          "source_diversity": 0.5,
+          "support": 0.875,
+          "contradiction": 0.0,
+          "score": 0.875
+        },
+        "document_recall": 1.0,
+        "phrase_hit_rate": 1.0,
+        "evidence_count": 3,
+        "source_count": 1
+      }
+    },
+    {
+      "question": "What is the deadline for deleting personal data after a retention period expires?",
+      "gold_verdict": "supported",
+      "gold_documents": [
+        "records-retention-policy.txt"
+      ],
+      "gold_phrases": [
+        "60 days"
+      ],
+      "agent": {
+        "verdict": "supported",
+        "verdict_correct": true,
+        "requires_review": false,
+        "steps": 6,
+        "termination": "evidence sufficient",
+        "sufficiency": {
+          "coverage": 0.75,
+          "source_diversity": 1.0,
+          "support": 0.875,
+          "contradiction": 0.0,
+          "score": 0.8438,
+          "contradiction_provenance": [],
+          "support_provenance": [
+            "c:\\users\\abizer\\documents\\codex\\2026-06-30\\give-one-good-agentic-ai-project\\agentic-compliance-copilot\\sample-data\\obligation-benchmark\\records-retention-policy.txt"
+          ],
+          "primary_contradiction": false,
+          "summary_only_support": false
+        },
+        "document_recall": 1.0,
+        "phrase_hit_rate": 1.0,
+        "evidence_count": 4,
+        "source_count": 3
+      },
+      "single_shot": {
+        "verdict": "supported",
+        "verdict_correct": true,
+        "tool_calls": 2,
+        "sufficiency": {
+          "coverage": 0.75,
+          "source_diversity": 1.0,
+          "support": 0.75,
+          "contradiction": 0.0,
+          "score": 0.75
+        },
+        "document_recall": 1.0,
+        "phrase_hit_rate": 1.0,
+        "evidence_count": 3,
+        "source_count": 2
+      }
+    },
+    {
+      "question": "Must the Incident Commander conduct a post-incident review after closing an incident?",
+      "gold_verdict": "supported",
+      "gold_documents": [
+        "incident-response-policy.txt"
+      ],
+      "gold_phrases": [
+        "post-incident review",
+        "30 days"
+      ],
+      "agent": {
+        "verdict": "supported",
+        "verdict_correct": true,
+        "requires_review": false,
+        "steps": 6,
+        "termination": "evidence sufficient",
+        "sufficiency": {
+          "coverage": 0.8571,
+          "source_diversity": 1.0,
+          "support": 1.0,
+          "contradiction": 0.0,
+          "score": 0.9286,
+          "contradiction_provenance": [],
+          "support_provenance": [
+            "c:\\users\\abizer\\documents\\codex\\2026-06-30\\give-one-good-agentic-ai-project\\agentic-compliance-copilot\\sample-data\\obligation-benchmark\\incident-response-policy.txt"
+          ],
+          "primary_contradiction": false,
+          "summary_only_support": false
+        },
+        "document_recall": 1.0,
+        "phrase_hit_rate": 1.0,
+        "evidence_count": 5,
+        "source_count": 2
+      },
+      "single_shot": {
+        "verdict": "supported",
+        "verdict_correct": true,
+        "tool_calls": 2,
+        "sufficiency": {
+          "coverage": 0.8571,
+          "source_diversity": 0.5,
+          "support": 1.0,
+          "contradiction": 0.0,
+          "score": 0.9286
+        },
+        "document_recall": 1.0,
+        "phrase_hit_rate": 1.0,
+        "evidence_count": 3,
+        "source_count": 1
+      }
+    },
+    {
+      "question": "What is the maximum fine for a personal data breach?",
+      "gold_verdict": "insufficient_evidence",
+      "gold_documents": [],
+      "gold_phrases": [],
+      "agent": {
+        "verdict": "needs_review",
+        "verdict_correct": false,
+        "requires_review": true,
+        "steps": 8,
+        "termination": "max_steps_reached",
+        "sufficiency": {
+          "coverage": 0.6,
+          "source_diversity": 1.0,
+          "support": 0.6,
+          "contradiction": 0.0,
+          "score": 0.7,
+          "contradiction_provenance": [],
+          "support_provenance": [
+            "c:\\users\\abizer\\documents\\codex\\2026-06-30\\give-one-good-agentic-ai-project\\agentic-compliance-copilot\\sample-data\\obligation-benchmark\\incident-response-policy.txt",
+            "c:\\users\\abizer\\documents\\codex\\2026-06-30\\give-one-good-agentic-ai-project\\agentic-compliance-copilot\\sample-data\\obligation-benchmark\\vendor-data-processing-agreement.txt"
+          ],
+          "primary_contradiction": false,
+          "summary_only_support": false
+        },
+        "document_recall": null,
+        "phrase_hit_rate": null,
+        "evidence_count": 6,
+        "source_count": 3
+      },
+      "single_shot": {
+        "verdict": "insufficient_evidence",
+        "verdict_correct": true,
+        "tool_calls": 2,
+        "sufficiency": {
+          "coverage": 0.6,
+          "source_diversity": 1.0,
+          "support": 0.6,
+          "contradiction": 0.0,
+          "score": 0.6
+        },
+        "document_recall": null,
+        "phrase_hit_rate": null,
+        "evidence_count": 3,
+        "source_count": 2
+      }
+    },
+    {
+      "question": "Must the company appoint a Data Protection Officer?",
+      "gold_verdict": "insufficient_evidence",
+      "gold_documents": [],
+      "gold_phrases": [],
+      "agent": {
+        "verdict": "needs_review",
+        "verdict_correct": false,
+        "requires_review": true,
+        "steps": 7,
+        "termination": "evidence sufficient",
+        "sufficiency": {
+          "coverage": 0.4,
+          "source_diversity": 1.0,
+          "support": 0.4,
+          "contradiction": 0.0,
+          "score": 0.55,
+          "contradiction_provenance": [],
+          "support_provenance": [],
+          "primary_contradiction": false,
+          "summary_only_support": false
+        },
+        "document_recall": null,
+        "phrase_hit_rate": null,
+        "evidence_count": 6,
+        "source_count": 3
+      },
+      "single_shot": {
+        "verdict": "insufficient_evidence",
+        "verdict_correct": true,
+        "tool_calls": 2,
+        "sufficiency": {
+          "coverage": 0.4,
+          "source_diversity": 1.0,
+          "support": 0.4,
+          "contradiction": 0.0,
+          "score": 0.4
+        },
+        "document_recall": null,
+        "phrase_hit_rate": null,
+        "evidence_count": 3,
+        "source_count": 2
+      }
+    }
+  ]
+}

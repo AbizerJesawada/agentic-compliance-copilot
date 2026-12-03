@@ -1,34 +1,55 @@
+# Secrets and environment
+.env
+.env.local
+.env.*.local
+!.env.example
+backend/.env
+frontend/.env.local
+
 # Python
 __pycache__/
-*.pyc
+*.py[cod]
 .venv/
-.env
+.venv-backup/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
-# Node
+# Generated ML artifacts (training output, not source)
+backend/models/
+*.joblib
+*.pkl
+
+# Runtime data (all of it lives under COMPLIANCE_DATA_DIR)
+workspace_data/
+backend/workspace_data/
+uploads/
+extracted_text/
+chunks/
+chroma_db/
+conversation_data/
+feedback_data/
+review_queue/
+audit_data/
+document_registry/
+risk_reports/
+backend/.bench-data/
+# Downloaded datasets and throwaway benchmark inputs
+backend/evaluation_reports/*.zip
+backend/users.json
+*.log
+
+# Node / Next.js
 node_modules/
 .next/
 out/
 dist/
+*.tsbuildinfo
+next-env.d.ts
 
-# App data
-uploads/
-chroma_db/
-backend/uploads/
-backend/extracted_text/
-backend/chunks/
-backend/chroma_db/
-backend/.env
-backend/app/.env
-frontend/.env.local
-.env
-backend/review_queue/
-backend/evaluation_reports/
-backend/conversation_data/
-backend/feedback_data/
-backend/audit_data/
-backend/document_registry/
-backend/risk_reports/
-backend/users.json
 # OS / editor
 .DS_Store
+Thumbs.db
 .vscode/
+.idea/

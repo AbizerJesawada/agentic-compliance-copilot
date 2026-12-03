@@ -1,0 +1,10 @@
+Incident Response Standard
+
+The Security Operations Centre must document every incident within 1 hour of detection.
+The Security Operations Centre must revoke privileged access within 24 hours of a confirmed compromise.
+The Incident Commander must notify the supervisory authority within 72 hours of confirming a personal data breach.
+Notification of the supervisory authority is not required where the breach affects only encrypted data.
+The Incident Commander must preserve forensic evidence before closing an incident.
+The Security Operations Centre must not close a critical incident unless the root cause is documented.
+The Security Operations Centre must review the incident log every week.
+The Incident Commander must notify affected data subjects within 30 days of a confirmed breach.

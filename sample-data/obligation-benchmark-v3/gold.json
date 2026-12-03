@@ -1,0 +1,74 @@
+{
+  "name": "Obligation graph benchmark v3 (held out)",
+  "description": "Five documents in domains not used by v1 or v2 (access control, incident response, AI model governance, payment card security, records retention). Labels were written from the documents before any extraction run and no rule was changed after the run. The set deliberately includes near-miss pairs that must not be reported as conflicts: same actor and action with different objects, a conditional prohibition against a general mandate, and a shared single generic word.",
+  "documents": [
+    {"id": "access", "file": "access-control-policy.txt"},
+    {"id": "incident", "file": "incident-response-standard.txt"},
+    {"id": "models", "file": "ai-model-governance.txt"},
+    {"id": "payments", "file": "payment-card-security-addendum.txt"},
+    {"id": "retention", "file": "data-retention-schedule.txt"}
+  ],
+  "obligations": [
+    {"quote": "The Identity Team must review the privileged access register every month.", "modality": "mandatory", "action": "review", "actor_contains": "Identity Team", "deadline_hours": 720.0},
+    {"quote": "The Identity Team must revoke privileged access within 4 hours of a leaver being recorded.", "modality": "mandatory", "action": "revoke", "actor_contains": "Identity Team", "deadline_hours": 4.0},
+    {"quote": "Managers must approve access requests before the Identity Team provisions accounts.", "modality": "mandatory", "action": "approve", "actor_contains": "Managers"},
+    {"quote": "The Identity Team must grant account access within 2 business days of approval.", "modality": "mandatory", "action": "grant", "actor_contains": "Identity Team"},
+    {"quote": "The Identity Team must not grant production access to contractors without a signed access agreement.", "modality": "prohibited", "action": "grant", "actor_contains": "Identity Team"},
+    {"quote": "The Identity Team must grant production access to contractors only after a background check.", "modality": "mandatory", "action": "grant", "actor_contains": "Identity Team"},
+    {"quote": "All staff must complete access control training annually.", "modality": "mandatory", "action": "train", "actor_contains": "staff", "deadline_hours": 8760.0},
+    {"quote": "The Identity Team must review the access matrix quarterly.", "modality": "mandatory", "action": "review", "actor_contains": "Identity Team", "deadline_hours": 2160.0},
+    {"quote": "The Identity Team must review the supplier register annually.", "modality": "mandatory", "action": "review", "actor_contains": "Identity Team", "deadline_hours": 8760.0},
+
+    {"quote": "The Security Operations Centre must document every incident within 1 hour of detection.", "modality": "mandatory", "action": "document", "actor_contains": "Security Operations Centre", "deadline_hours": 1.0},
+    {"quote": "The Security Operations Centre must revoke privileged access within 24 hours of a confirmed compromise.", "modality": "mandatory", "action": "revoke", "actor_contains": "Security Operations Centre", "deadline_hours": 24.0},
+    {"quote": "The Incident Commander must notify the supervisory authority within 72 hours of confirming a personal data breach.", "modality": "mandatory", "action": "notify", "actor_contains": "Incident Commander", "deadline_hours": 72.0},
+    {"quote": "The Incident Commander must preserve forensic evidence before closing an incident.", "modality": "mandatory", "action": "preserve", "actor_contains": "Incident Commander"},
+    {"quote": "The Security Operations Centre must not close a critical incident unless the root cause is documented.", "modality": "prohibited", "action": "close", "actor_contains": "Security Operations Centre", "exception_contains": "root cause"},
+    {"quote": "The Security Operations Centre must review the incident log every week.", "modality": "mandatory", "action": "review", "actor_contains": "Security Operations Centre", "deadline_hours": 168.0},
+    {"quote": "The Incident Commander must notify affected data subjects within 30 days of a confirmed breach.", "modality": "mandatory", "action": "notify", "actor_contains": "Incident Commander", "deadline_hours": 720.0},
+
+    {"quote": "The Model Risk Committee must approve every high-risk model before deployment.", "modality": "mandatory", "action": "approve", "actor_contains": "Model Risk Committee"},
+    {"quote": "The Model Risk Committee must review the model risk assessment every 6 months.", "modality": "mandatory", "action": "review", "actor_contains": "Model Risk Committee", "deadline_hours": 4320.0},
+    {"quote": "The Model Owner must document training data provenance for each model.", "modality": "mandatory", "action": "document", "actor_contains": "Model Owner"},
+    {"quote": "The Model Owner must not deploy a model that has not passed bias testing.", "modality": "prohibited", "action": "deploy", "actor_contains": "Model Owner"},
+    {"quote": "The Model Owner may rely on existing evaluation evidence where the model architecture is unchanged.", "modality": "permissive", "action": "rely", "actor_contains": "Model Owner"},
+    {"quote": "The Model Owner must retain model evaluation records for at least 3 years.", "modality": "mandatory", "action": "retain", "actor_contains": "Model Owner", "deadline_hours": 26280.0},
+    {"quote": "The Model Risk Committee must review the model inventory every quarter.", "modality": "mandatory", "action": "review", "actor_contains": "Model Risk Committee", "deadline_hours": 2160.0},
+
+    {"quote": "The Payments Team must not store card verification values after authorisation.", "modality": "prohibited", "action": "store", "actor_contains": "Payments Team"},
+    {"quote": "The Payments Team may store card verification values where the acquirer requires it for dispute resolution.", "modality": "permissive", "action": "store", "actor_contains": "Payments Team"},
+    {"quote": "The Payments Team must review the model risk assessment annually.", "modality": "mandatory", "action": "review", "actor_contains": "Payments Team", "deadline_hours": 8760.0},
+    {"quote": "The Payments Team must delete backup copies within 90 days of the retention period ending.", "modality": "mandatory", "action": "delete", "actor_contains": "Payments Team", "deadline_hours": 2160.0},
+    {"quote": "The Payments Team may retain backup copies where a litigation hold applies.", "modality": "permissive", "action": "retain", "actor_contains": "Payments Team"},
+    {"quote": "The Payments Team must encrypt cardholder data at rest.", "modality": "mandatory", "action": "encrypt", "actor_contains": "Payments Team"},
+    {"quote": "The Payments Team must retain transaction records for 7 years.", "modality": "mandatory", "action": "retain", "actor_contains": "Payments Team", "deadline_hours": 61320.0},
+
+    {"quote": "The Records Team must destroy application logs after 400 days.", "modality": "mandatory", "action": "destroy", "actor_contains": "Records Team", "deadline_hours": 9600.0},
+    {"quote": "The Records Team must retain financial records for 7 years.", "modality": "mandatory", "action": "retain", "actor_contains": "Records Team", "deadline_hours": 61320.0},
+    {"quote": "The Records Team must not destroy records that are subject to a legal hold.", "modality": "prohibited", "action": "destroy", "actor_contains": "Records Team", "exception_contains": "legal hold"},
+    {"quote": "The Records Team must review the retention schedule every 12 months.", "modality": "mandatory", "action": "review", "actor_contains": "Records Team", "deadline_hours": 8640.0},
+    {"quote": "The Records Team must obtain approval from the Legal Team before destroying archived records.", "modality": "mandatory", "action": "obtain", "actor_contains": "Records Team"},
+    {"quote": "The Records Team must destroy archived records within 2 years of closure.", "modality": "mandatory", "action": "destroy", "actor_contains": "Records Team", "deadline_hours": 17520.0}
+  ],
+  "conflicts": [
+    {"left": "The Identity Team must revoke privileged access within 4 hours of a leaver being recorded.", "right": "The Security Operations Centre must revoke privileged access within 24 hours of a confirmed compromise.", "kind": "deadline"},
+    {"left": "The Model Risk Committee must review the model risk assessment every 6 months.", "right": "The Payments Team must review the model risk assessment annually.", "kind": "deadline"},
+    {"left": "The Payments Team must not store card verification values after authorisation.", "right": "The Payments Team may store card verification values where the acquirer requires it for dispute resolution.", "kind": "modality"},
+    {"left": "The Payments Team must delete backup copies within 90 days of the retention period ending.", "right": "The Payments Team may retain backup copies where a litigation hold applies.", "kind": "modality"}
+  ],
+  "edges": [
+    {"source": "Managers must approve access requests before the Identity Team provisions accounts.", "target": "The Identity Team must grant account access within 2 business days of approval.", "kind": "dependency"},
+    {"source": "The Incident Commander must preserve forensic evidence before closing an incident.", "target": "The Incident Commander must preserve forensic evidence before closing an incident.", "kind": "dependency"},
+    {"source": "The Model Risk Committee must approve every high-risk model before deployment.", "target": "The Model Risk Committee must approve every high-risk model before deployment.", "kind": "dependency"},
+    {"source": "The Records Team must obtain approval from the Legal Team before destroying archived records.", "target": "The Records Team must destroy archived records within 2 years of closure.", "kind": "dependency"},
+    {"source": "The Security Operations Centre must not close a critical incident unless the root cause is documented.", "target": "The Security Operations Centre must not close a critical incident unless the root cause is documented.", "kind": "exception"},
+    {"source": "The Incident Commander must notify the supervisory authority within 72 hours of confirming a personal data breach.", "target": "Notification of the supervisory authority is not required where the breach affects only encrypted data.", "kind": "exception"},
+    {"source": "The Identity Team must grant production access to contractors only after a background check.", "target": "The Identity Team must grant production access to contractors only after a background check.", "kind": "condition"},
+    {"source": "The Model Owner may rely on existing evaluation evidence where the model architecture is unchanged.", "target": "The Model Owner may rely on existing evaluation evidence where the model architecture is unchanged.", "kind": "condition"},
+    {"source": "The Payments Team must not store card verification values after authorisation.", "target": "The Payments Team must not store card verification values after authorisation.", "kind": "condition"},
+    {"source": "The Payments Team may store card verification values where the acquirer requires it for dispute resolution.", "target": "The Payments Team may store card verification values where the acquirer requires it for dispute resolution.", "kind": "condition"},
+    {"source": "The Payments Team may retain backup copies where a litigation hold applies.", "target": "The Payments Team may retain backup copies where a litigation hold applies.", "kind": "condition"},
+    {"source": "The Records Team must destroy application logs after 400 days.", "target": "The Records Team must destroy application logs after 400 days.", "kind": "condition"},
+    {"source": "The Records Team must not destroy records that are subject to a legal hold.", "target": "The Records Team must not destroy records that are subject to a legal hold.", "kind": "condition"}
+  ]
+}

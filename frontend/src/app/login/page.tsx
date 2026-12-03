@@ -24,6 +24,7 @@ export default function LoginPage() {
         "cc_user",
         JSON.stringify(result.user)
       );
+      window.dispatchEvent(new Event("compliance-login"));
       router.push("/");
     } catch (err) {
       setError(
@@ -74,7 +75,7 @@ export default function LoginPage() {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               className="w-full rounded-md border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 outline-none transition focus:border-teal-500"
-              placeholder="admin"
+              placeholder="Your username"
             />
           </div>
 
@@ -113,8 +114,8 @@ export default function LoginPage() {
           </button>
 
           <p className="text-center text-xs text-zinc-500">
-            Demo accounts: admin / admin123 | reviewer / review123 |
-            analyst / analyst123
+            Accounts are provisioned by your administrator. Contact them if you
+            cannot sign in.
           </p>
         </form>
       </div>

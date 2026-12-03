@@ -1,0 +1,51 @@
+{
+  "name": "Obligation graph benchmark v4 (held out)",
+  "description": "Three documents in domains not used by v1-v3 (clinical research data, fleet telematics, insurance claims). Written after the v3 fixes and run once before any further rule change. Deliberately includes the constructions that v3 exposed (every month/week/quarter, for N years, after N days, plain where, must not + verb, a before-clause whose verb differs from the duty) plus near-miss pairs that must not be reported as conflicts.",
+  "documents": [
+    {"id": "clinical", "file": "clinical-research-data-policy.txt"},
+    {"id": "fleet", "file": "fleet-telematics-policy.txt"},
+    {"id": "claims", "file": "insurance-claims-handling.txt"}
+  ],
+  "obligations": [
+    {"quote": "The Clinical Data Manager must review the trial data monitoring plan every month.", "modality": "mandatory", "action": "review", "actor_contains": "Clinical Data Manager", "deadline_hours": 720.0},
+    {"quote": "The Clinical Data Manager must archive trial source documents for 25 years.", "modality": "mandatory", "action": "archive", "actor_contains": "Clinical Data Manager", "deadline_hours": 219000.0},
+    {"quote": "The Principal Investigator must approve every protocol amendment before enrolment continues.", "modality": "mandatory", "action": "approve", "actor_contains": "Principal Investigator"},
+    {"quote": "The Sponsor must not transfer trial data outside the region without a transfer agreement.", "modality": "prohibited", "action": "transfer", "actor_contains": "Sponsor"},
+    {"quote": "The Sponsor must transfer de-identified trial data only where the ethics committee approves it.", "modality": "mandatory", "action": "transfer", "actor_contains": "Sponsor"},
+    {"quote": "The Clinical Data Manager must report serious adverse events within 24 hours of notification.", "modality": "mandatory", "action": "report", "actor_contains": "Clinical Data Manager", "deadline_hours": 24.0},
+    {"quote": "The Clinical Data Manager must retain the audit trail for at least 5 years.", "modality": "mandatory", "action": "retain", "actor_contains": "Clinical Data Manager", "deadline_hours": 43800.0},
+    {"quote": "The Data Protection Officer must review the consent register every quarter.", "modality": "mandatory", "action": "review", "actor_contains": "Data Protection Officer", "deadline_hours": 2160.0},
+
+    {"quote": "The Fleet Manager must review driver location records every week.", "modality": "mandatory", "action": "review", "actor_contains": "Fleet Manager", "deadline_hours": 168.0},
+    {"quote": "The Fleet Manager must delete telematics data within 90 days of collection.", "modality": "mandatory", "action": "delete", "actor_contains": "Fleet Manager", "deadline_hours": 2160.0},
+    {"quote": "The Fleet Manager must not share driver location data with insurers without driver consent.", "modality": "prohibited", "action": "share", "actor_contains": "Fleet Manager"},
+    {"quote": "The Fleet Manager must share driver location data with insurers only where a claim is open.", "modality": "mandatory", "action": "share", "actor_contains": "Fleet Manager"},
+    {"quote": "The Fleet Manager must notify drivers before activating telematics in a vehicle.", "modality": "mandatory", "action": "notify", "actor_contains": "Fleet Manager"},
+    {"quote": "The Fleet Manager may retain telematics data where a safety investigation is open.", "modality": "permissive", "action": "retain", "actor_contains": "Fleet Manager"},
+    {"quote": "The Fleet Manager must review the telematics retention schedule annually.", "modality": "mandatory", "action": "review", "actor_contains": "Fleet Manager", "deadline_hours": 8760.0},
+
+    {"quote": "The Claims Handler must acknowledge every claim within 5 business days.", "modality": "mandatory", "action": "acknowledge", "actor_contains": "Claims Handler"},
+    {"quote": "The Claims Team must review the fraud screening report every month.", "modality": "mandatory", "action": "review", "actor_contains": "Claims Team", "deadline_hours": 720.0},
+    {"quote": "The Claims Team must retain claim files for 10 years.", "modality": "mandatory", "action": "retain", "actor_contains": "Claims Team", "deadline_hours": 87600.0},
+    {"quote": "The Claims Team must not destroy claim files that are subject to a regulatory hold.", "modality": "prohibited", "action": "destroy", "actor_contains": "Claims Team", "exception_contains": "regulatory hold"},
+    {"quote": "The Claims Team must obtain approval from the Compliance Team before destroying claim files.", "modality": "mandatory", "action": "obtain", "actor_contains": "Claims Team"},
+    {"quote": "The Claims Team must destroy claim files within 2 years of closure.", "modality": "mandatory", "action": "destroy", "actor_contains": "Claims Team", "deadline_hours": 17520.0},
+    {"quote": "The Claims Team must notify the policyholder within 10 days of a coverage decision.", "modality": "mandatory", "action": "notify", "actor_contains": "Claims Team", "deadline_hours": 240.0},
+    {"quote": "The Claims Team must review the reinsurance summary annually.", "modality": "mandatory", "action": "review", "actor_contains": "Claims Team", "deadline_hours": 8760.0},
+    {"quote": "The Data Protection Officer must review the consent register every month.", "modality": "mandatory", "action": "review", "actor_contains": "Data Protection Officer", "deadline_hours": 720.0}
+  ],
+  "conflicts": [
+    {"left": "The Claims Team must retain claim files for 10 years.", "right": "The Claims Team must destroy claim files within 2 years of closure.", "kind": "deadline"},
+    {"left": "The Fleet Manager must delete telematics data within 90 days of collection.", "right": "The Fleet Manager may retain telematics data where a safety investigation is open.", "kind": "modality"},
+    {"left": "The Data Protection Officer must review the consent register every quarter.", "right": "The Data Protection Officer must review the consent register every month.", "kind": "deadline"}
+  ],
+  "edges": [
+    {"source": "The Principal Investigator must approve every protocol amendment before enrolment continues.", "target": "The Principal Investigator must approve every protocol amendment before enrolment continues.", "kind": "dependency"},
+    {"source": "The Sponsor must transfer de-identified trial data only where the ethics committee approves it.", "target": "The Sponsor must transfer de-identified trial data only where the ethics committee approves it.", "kind": "condition"},
+    {"source": "The Fleet Manager must notify drivers before activating telematics in a vehicle.", "target": "The Fleet Manager must notify drivers before activating telematics in a vehicle.", "kind": "dependency"},
+    {"source": "The Fleet Manager must share driver location data with insurers only where a claim is open.", "target": "The Fleet Manager must share driver location data with insurers only where a claim is open.", "kind": "condition"},
+    {"source": "The Fleet Manager may retain telematics data where a safety investigation is open.", "target": "The Fleet Manager may retain telematics data where a safety investigation is open.", "kind": "condition"},
+    {"source": "The Claims Team must obtain approval from the Compliance Team before destroying claim files.", "target": "The Claims Team must destroy claim files within 2 years of closure.", "kind": "dependency"},
+    {"source": "The Claims Team must not destroy claim files that are subject to a regulatory hold.", "target": "The Claims Team must not destroy claim files that are subject to a regulatory hold.", "kind": "condition"}
+  ]
+}

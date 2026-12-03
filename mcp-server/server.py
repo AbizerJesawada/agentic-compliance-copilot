@@ -1,13 +1,16 @@
 import os
 
 import httpx
+from httpx import Client
 from mcp.server.fastmcp import FastMCP
 
 
 BACKEND_URL = os.getenv(
     "COMPLIANCE_BACKEND_URL",
     "http://127.0.0.1:8000",
-)
+).rstrip("/")
+
+BACKEND_TIMEOUT = httpx.Timeout(150.0, connect=5.0)
 
 mcp = FastMCP(
     "Agentic Compliance Copilot",
@@ -19,8 +22,13 @@ mcp = FastMCP(
 
 
 def call_backend(path: str, payload: dict) -> dict:
+    token = os.getenv("COMPLIANCE_BACKEND_TOKEN")
+    if not token:
+        return {"error": "Configure COMPLIANCE_BACKEND_TOKEN with a current login token."}
     try:
-        with httpx.Client(timeout=30.0) as client:
+        with Client(
+            timeout=BACKEND_TIMEOUT, headers={"Authorization": f"Bearer {token}"},
+        ) as client:
             response = client.post(
                 f"{BACKEND_URL}{path}",
                 json=payload,
@@ -30,12 +38,17 @@ def call_backend(path: str, payload: dict) -> dict:
 
             return response.json()
 
-    except httpx.HTTPError as error:
+    except httpx.HTTPStatusError as error:
         return {
             "error": "Backend request failed.",
-            "details": str(error),
-            "backend_url": BACKEND_URL,
+            "status_code": error.response.status_code,
         }
+    except httpx.TimeoutException:
+        return {"error": "The compliance backend request timed out."}
+    except httpx.RequestError:
+        return {"error": "Could not connect to the compliance backend."}
+    except ValueError:
+        return {"error": "The compliance backend returned an invalid JSON response."}
 
 @mcp.tool()
 def run_compliance_assistant(

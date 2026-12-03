@@ -1,0 +1,16 @@
+**
+!backend/
+!backend/app/
+!backend/app/**
+backend/app/**/__pycache__/
+!backend/requirements.txt
+!frontend/
+!frontend/src/
+!frontend/src/**
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/next.config.ts
+!frontend/tsconfig.json
+!frontend/postcss.config.mjs
+!sample-data/
+!sample-data/**

@@ -13,7 +13,7 @@ import {
   ShieldCheck,
   TrendingUp,
 } from "lucide-react";
-import { exportRiskReportUrl, getDashboardStats } from "@/lib/api";
+import { downloadExport, exportRiskReportUrl, getDashboardStats } from "@/lib/api";
 
 type Stats = {
   document_count: number;
@@ -33,8 +33,6 @@ export default function DashboardPage() {
   const [error, setError] = useState("");
 
   async function loadStats() {
-    setIsLoading(true);
-    setError("");
     try {
       const data = await getDashboardStats();
       setStats(data);
@@ -48,7 +46,8 @@ export default function DashboardPage() {
   }
 
   useEffect(() => {
-    void loadStats();
+    const timer = window.setTimeout(() => void loadStats(), 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const cards = [
@@ -114,19 +113,31 @@ export default function DashboardPage() {
         <div className="flex items-center gap-2">
           <a
             href={exportRiskReportUrl("csv")}
+            onClick={(event) => {
+              event.preventDefault();
+              void downloadExport(exportRiskReportUrl("csv"), "risk-report.csv").catch(
+                (error: Error) => setError(error.message),
+              );
+            }}
             className="flex h-9 items-center gap-2 rounded-md border border-zinc-700 px-3 text-sm text-zinc-300 transition hover:bg-zinc-800"
           >
             <ArrowDownToLine size={15} /> Risk Report CSV
           </a>
           <a
             href={exportRiskReportUrl("pdf")}
+            onClick={(event) => {
+              event.preventDefault();
+              void downloadExport(exportRiskReportUrl("pdf"), "risk-report.pdf").catch(
+                (error: Error) => setError(error.message),
+              );
+            }}
             className="flex h-9 items-center gap-2 rounded-md border border-zinc-700 px-3 text-sm text-zinc-300 transition hover:bg-zinc-800"
           >
             <ArrowDownToLine size={15} /> Risk Report PDF
           </a>
           <button
             type="button"
-            onClick={() => void loadStats()}
+            onClick={() => { setIsLoading(true); setError(""); void loadStats(); }}
             className="flex h-9 items-center gap-2 rounded-md border border-zinc-700 px-3 text-sm text-zinc-300 transition hover:bg-zinc-800"
           >
             <RefreshCw size={15} /> Refresh

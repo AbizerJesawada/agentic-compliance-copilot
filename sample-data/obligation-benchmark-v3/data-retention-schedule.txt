@@ -1,0 +1,8 @@
+Data Retention Schedule
+
+The Records Team must destroy application logs after 400 days.
+The Records Team must retain financial records for 7 years.
+The Records Team must not destroy records that are subject to a legal hold.
+The Records Team must review the retention schedule every 12 months.
+The Records Team must obtain approval from the Legal Team before destroying archived records.
+The Records Team must destroy archived records within 2 years of closure.

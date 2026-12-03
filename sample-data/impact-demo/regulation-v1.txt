@@ -1,0 +1,3 @@
+Vendors must report confirmed data breaches within 72 hours.
+
+Vendors must retain access logs for 90 days.

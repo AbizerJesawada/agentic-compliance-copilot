@@ -1,0 +1,227 @@
+{
+  "name": "Obligation graph benchmark v1",
+  "description": "Hand-labelled obligations, conflicts, and graph edges across four realistic compliance documents. Reserved for evaluation only; no extraction rule was tuned on these labels before the baseline run.",
+  "documents": [
+    {"id": "incident", "file": "incident-response-policy.txt"},
+    {"id": "vendor", "file": "vendor-data-processing-agreement.txt"},
+    {"id": "retention", "file": "records-retention-policy.txt"},
+    {"id": "access", "file": "access-control-policy.txt"}
+  ],
+  "obligations": [
+    {
+      "document": "incident",
+      "quote": "The Incident Commander must notify the supervisory authority within 72 hours of confirming a personal data breach.",
+      "modality": "mandatory",
+      "action": "notify",
+      "actor_contains": "Incident Commander",
+      "deadline_hours": 72.0,
+      "exception_contains": null
+    },
+    {
+      "document": "incident",
+      "quote": "The Incident Commander must notify affected data subjects without undue delay unless the personal data is encrypted with a key that has not been compromised.",
+      "modality": "mandatory",
+      "action": "notify",
+      "actor_contains": "Incident Commander",
+      "deadline_contains": "without undue delay",
+      "exception_contains": "encrypted"
+    },
+    {
+      "document": "incident",
+      "quote": "The Security Team must preserve forensic evidence for at least 180 days after an incident is closed.",
+      "modality": "mandatory",
+      "action": "preserve",
+      "actor_contains": "Security Team",
+      "deadline_hours": 4320.0,
+      "exception_contains": null
+    },
+    {
+      "document": "incident",
+      "quote": "The Legal Team must review the notification before it is sent, unless the delay would breach the 72-hour deadline.",
+      "modality": "mandatory",
+      "action": "review",
+      "actor_contains": "Legal Team",
+      "deadline_hours": null,
+      "exception_contains": "delay"
+    },
+    {
+      "document": "incident",
+      "quote": "The Incident Commander must conduct a post-incident review within 30 days of closing the incident.",
+      "modality": "mandatory",
+      "action": "review",
+      "actor_contains": "Incident Commander",
+      "deadline_hours": 720.0,
+      "exception_contains": null
+    },
+    {
+      "document": "vendor",
+      "quote": "The Processor must notify the Controller within 24 hours of becoming aware of a personal data breach.",
+      "modality": "mandatory",
+      "action": "notify",
+      "actor_contains": "Processor",
+      "deadline_hours": 24.0,
+      "exception_contains": null
+    },
+    {
+      "document": "vendor",
+      "quote": "The Processor must delete all personal data within 30 days after termination of this Agreement.",
+      "modality": "mandatory",
+      "action": "delete",
+      "actor_contains": "Processor",
+      "deadline_hours": 720.0,
+      "exception_contains": null
+    },
+    {
+      "document": "vendor",
+      "quote": "The Processor may retain personal data where required by Union or Member State law.",
+      "modality": "permissive",
+      "action": "retain",
+      "actor_contains": "Processor",
+      "deadline_hours": null,
+      "exception_contains": "law"
+    },
+    {
+      "document": "vendor",
+      "quote": "The Processor must assist the Controller with data protection impact assessments.",
+      "modality": "mandatory",
+      "action": "assist",
+      "actor_contains": "Processor",
+      "deadline_hours": null,
+      "exception_contains": null
+    },
+    {
+      "document": "vendor",
+      "quote": "The Processor must implement appropriate technical and organisational measures to protect personal data.",
+      "modality": "mandatory",
+      "action": "implement",
+      "actor_contains": "Processor",
+      "deadline_hours": null,
+      "exception_contains": null
+    },
+    {
+      "document": "vendor",
+      "quote": "The Processor must notify the Controller before engaging a sub-processor.",
+      "modality": "mandatory",
+      "action": "notify",
+      "actor_contains": "Processor",
+      "deadline_hours": null,
+      "exception_contains": null
+    },
+    {
+      "document": "retention",
+      "quote": "The Records Manager must retain financial records for at least 7 years after the end of the fiscal year.",
+      "modality": "mandatory",
+      "action": "retain",
+      "actor_contains": "Records Manager",
+      "deadline_hours": 61320.0,
+      "exception_contains": null
+    },
+    {
+      "document": "retention",
+      "quote": "The Records Manager must delete personal data within 60 days after a retention period expires.",
+      "modality": "mandatory",
+      "action": "delete",
+      "actor_contains": "Records Manager",
+      "deadline_hours": 1440.0,
+      "exception_contains": null
+    },
+    {
+      "document": "retention",
+      "quote": "The Records Manager must review retention schedules annually.",
+      "modality": "mandatory",
+      "action": "review",
+      "actor_contains": "Records Manager",
+      "deadline_hours": 8760.0,
+      "exception_contains": null
+    },
+    {
+      "document": "retention",
+      "quote": "The Records Manager must obtain approval from the Legal Team before destroying records subject to a legal hold.",
+      "modality": "mandatory",
+      "action": "obtain",
+      "actor_contains": "Records Manager",
+      "deadline_hours": null,
+      "exception_contains": "legal hold"
+    },
+    {
+      "document": "access",
+      "quote": "The IT Administrator must revoke access within 24 hours after an employee terminates.",
+      "modality": "mandatory",
+      "action": "revoke",
+      "actor_contains": "IT Administrator",
+      "deadline_hours": 24.0,
+      "exception_contains": null
+    },
+    {
+      "document": "access",
+      "quote": "The IT Administrator must review privileged access every 90 days.",
+      "modality": "mandatory",
+      "action": "review",
+      "actor_contains": "IT Administrator",
+      "deadline_hours": 2160.0,
+      "exception_contains": null
+    },
+    {
+      "document": "access",
+      "quote": "Users must not share passwords with anyone.",
+      "modality": "prohibited",
+      "action": "share",
+      "actor_contains": "Users",
+      "deadline_hours": null,
+      "exception_contains": null
+    },
+    {
+      "document": "access",
+      "quote": "The IT Administrator must enable multi-factor authentication for all remote access.",
+      "modality": "mandatory",
+      "action": "enable",
+      "actor_contains": "IT Administrator",
+      "deadline_hours": null,
+      "exception_contains": null
+    }
+  ],
+  "conflicts": [
+    {
+      "left": "The Incident Commander must notify the supervisory authority within 72 hours of confirming a personal data breach.",
+      "right": "The Processor must notify the Controller within 24 hours of becoming aware of a personal data breach.",
+      "kind": "deadline"
+    },
+    {
+      "left": "The Processor must delete all personal data within 30 days after termination of this Agreement.",
+      "right": "The Records Manager must delete personal data within 60 days after a retention period expires.",
+      "kind": "deadline"
+    },
+    {
+      "left": "The Processor must delete all personal data within 30 days after termination of this Agreement.",
+      "right": "The Processor may retain personal data where required by Union or Member State law.",
+      "kind": "modality"
+    }
+  ],
+  "edges": [
+    {
+      "source": "The Incident Commander must notify the supervisory authority within 72 hours of confirming a personal data breach.",
+      "target": "Notification to the supervisory authority is not required if the breach is unlikely to result in a risk to the rights and freedoms of data subjects.",
+      "kind": "exception"
+    },
+    {
+      "source": "The Incident Commander must notify affected data subjects without undue delay unless the personal data is encrypted with a key that has not been compromised.",
+      "target": "The Incident Commander must notify affected data subjects without undue delay unless the personal data is encrypted with a key that has not been compromised.",
+      "kind": "exception"
+    },
+    {
+      "source": "The Legal Team must review the notification before it is sent, unless the delay would breach the 72-hour deadline.",
+      "target": "The Incident Commander must notify the supervisory authority within 72 hours of confirming a personal data breach.",
+      "kind": "dependency"
+    },
+    {
+      "source": "The Records Manager must obtain approval from the Legal Team before destroying records subject to a legal hold.",
+      "target": "The Records Manager must delete personal data within 60 days after a retention period expires.",
+      "kind": "dependency"
+    },
+    {
+      "source": "The Processor must notify the Controller before engaging a sub-processor.",
+      "target": "The Processor must notify the Controller before engaging a sub-processor.",
+      "kind": "dependency"
+    }
+  ]
+}

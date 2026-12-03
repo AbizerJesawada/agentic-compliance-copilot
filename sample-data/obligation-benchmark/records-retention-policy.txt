@@ -1,0 +1,9 @@
+Records Retention Policy
+
+The Records Manager must retain financial records for at least 7 years after the end of the fiscal year.
+
+The Records Manager must delete personal data within 60 days after a retention period expires.
+
+The Records Manager must review retention schedules annually.
+
+The Records Manager must obtain approval from the Legal Team before destroying records subject to a legal hold.

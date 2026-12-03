@@ -1,0 +1,34 @@
+name: Docker runtime smoke
+
+on:
+  workflow_dispatch:
+
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      COMPOSE_PROJECT_NAME: compliance-smoke
+      COMPLIANCE_BACKEND_ENV_FILE: backend/.env.smoke
+      COMPLIANCE_API_PORT: 8011
+      COMPLIANCE_WEB_PORT: 3011
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start the isolated workspace
+        run: |
+          set -eu
+          umask 077
+          printf 'TOKEN_SECRET=%s\nCOMPLIANCE_DEMO_ACCOUNTS=0\n' "$(openssl rand -hex 32)" > "$COMPLIANCE_BACKEND_ENV_FILE"
+          docker compose up -d --build --wait --wait-timeout 120
+      - name: Verify API readiness and frontend route
+        run: |
+          set -eu
+          curl --fail --silent --show-error http://127.0.0.1:8011/ready
+          curl --fail --silent --show-error --retry 10 --retry-connrefused --output /tmp/control-monitoring.html http://127.0.0.1:3011/control-monitoring
+          grep -q 'Control monitoring' /tmp/control-monitoring.html
+      - name: Collect container logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail=100
+      - name: Remove the test workspace
+        if: always()
+        run: docker compose down --volumes
