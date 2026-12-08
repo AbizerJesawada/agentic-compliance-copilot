@@ -86,6 +86,16 @@ Last updated: 2026-12-08
 | Binding | annotations carry the packet SHA-256 and must cover every item exactly; reject decisions require an error type | hash, coverage and validation tests |
 | Honesty boundary | report states `independence_verified: false`, never production-ready; dry run uses labels synthesized from the same authored gold, so it validates plumbing only | [kit guide](independent-evaluation-kit.md) |
 
+## Landed (round 5 — demo, documentation and presentation)
+
+| Area | Change | Verification |
+|---|---|---|
+| Screenshots | `docs/screenshots/`: grounded answer with sources, obligation graph, assurance workspace, dashboard and document library, captured from the local app with the bundled synthetic documents | images resolve from `main`; no customer data |
+| Source labels | Answer details show the original document name (`document_name`) instead of the extracted-text UUID | 20 frontend unit tests, ESLint, production build |
+| Chat layout | Chat page height is bounded below the sticky 3.5rem nav so the message input is not clipped on desktop | same checks; CI browser job |
+| Architecture | `docs/architecture.md` refreshed with a component map, request paths, state/lease model, trust boundary and optional-model failure behaviour | Mermaid rendered externally; all relative links resolve |
+| Repository presentation | CI badge, stack/verification summary, MIT license, GitHub description and topics | clean tree; raw image URLs return 200 |
+
 ## Verified end-to-end
 
 Live uvicorn smoke test (`httpx`, temp data dir, two real accounts):
@@ -130,21 +140,21 @@ reach a target.
 
 | # | Category | Prior | Now | Evidence and remaining constraint |
 |---:|---|---:|---:|---|
-| 1 | System architecture | 8 | 8 | Modular APIs, obligation graph, learned/NLI backends, recovery tests. No deployed fault injection or container parity. |
+| 1 | System architecture | 8 | 8 | Modular APIs, obligation graph, learned/NLI backends, recovery tests. No deployed fault injection; Linux-host ACLs and multi-node deployment unverified. |
 | 2 | Agentic AI | 7 | 8 | Measured agent-vs-single-shot run: safe accuracy 1.0 vs 0.9286, contradiction 1/1 vs 0/1. Exact accuracy is lower; sample is 14 questions. |
 | 3 | LLM engineering | 8 | 8 | Trained NLI macro-F1 0.6523; zero-shot below majority; provider fallback and input screening. Contradiction precision 0.41; no independent error annotation. |
 | 4 | Code quality | 7 | 8 | `documents.py` 916 → ~699 lines, pipeline/report modules extracted; frontend static analysis clean. No backend type checker/linter gate; router still large. |
-| 5 | Project organization | 8 | 8 | Workflow modules, sample-data benchmarks, reproducible commands, honest docs. No fresh-host container walkthrough. |
+| 5 | Project organization | 8 | 8 | Workflow modules, sample-data benchmarks, reproducible commands, honest docs. No fresh-host walkthrough; local Docker Desktop Compose smoke only. |
 | 6 | Performance | 7 | 8 | Measured p50/p95 for retrieval (254/262 ms over 500 docs), fusion (30.0/31.4 ms), and 200-clause analysis (61 ms). No memory profile or inverted index; cost is O(corpus) per query. |
 | 7 | Reliability | 8 | 9 | Atomic reviews, audit rollback, monitor retry, index recovery, readiness fail-closed, NLI degradation, and a measured lossless SQLite backup/restore with integrity check. No deployed fault injection. |
 | 8 | Security | 7 | 8 | scrypt + dummy hash, throttling, audited logins, role/owner checks, security headers, path containment tests. No independent threat-model review or deployed isolation retest. |
 | 9 | Scalability | 5 | 7 | 600-document retrieval test, measured 8-worker write throughput (71.5/s median, 0 errors), bounded fusion. SQLite single-writer and the in-process limiter still cap multi-replica scaling. |
 | 10 | Testing and evaluation | 9 | 9 | 261 unittest plus 19 retention tests, 20 frontend unit and 17 Chromium scenarios; official ContractNLI test split run once; five obligation sets with a disclosed first-run history and a clean v5 held-out run; agent benchmark; performance/recovery benchmark. v5 is author-written; no independent annotation. |
-| 11 | Documentation | 8 | 8 | Evaluation, obligations, agent, README, progress log. No fresh-host walkthrough. |
+| 11 | Documentation | 8 | 8 | Evaluation, obligations, agent, authentication, operations, architecture map and README. No fresh-host walkthrough. |
 | 12 | Innovation | 8 | 9 | Typed obligation graph with verbatim edges, evidence-test compiler, contradiction provenance (primary record vs summary), learned reranker. Comparative agent evidence is mixed. |
 | 13 | Real-world usefulness | 9 | 9 | Obligations, evidence tests, review gates, exports, graph UI, held-out results. Still no practitioner task-completion or reviewer-agreement study. |
-| 14 | Portfolio relevance | 8 | 9 | 17-route frontend, demo data, official benchmark outputs, reproducible commands, honest limitations. Container demo still unverified. |
-| 15 | Production readiness | 6 | 7 | Health/readiness, WAL, migrations, graceful degradation, security headers. No clean container run, monitored deploy, or availability evidence. |
+| 14 | Portfolio relevance | 8 | 9 | 17-route frontend, README screenshots, demo data, official benchmark outputs, reproducible commands, honest limitations. Local Compose smoke passes; no hosted demo. |
+| 15 | Production readiness | 6 | 7 | Health/readiness, WAL, migrations, graceful degradation, security headers. Local Compose smoke and recovery rehearsals pass; no monitored deploy or availability evidence. |
 | | **Total and mean** | **113/150, 7.5** | **123/150, 8.2** | Equal-weight average across the original 15 categories |
 
 ## Honest gap to 9.0
@@ -152,9 +162,10 @@ reach a target.
 The evidence supports **8.2/10**, not 9.0. The remaining points are specific and
 testable:
 
-1. **Production readiness (+2 to 9):** run the Compose stack on a host with a
-   working engine, capture startup/health/backup-restore logs, and measure
-   availability. This also lifts project organization and documentation.
+1. **Production readiness (+2 to 9):** repeat the Compose smoke on a clean
+   Linux host or VM, capture startup, health, backup and restore logs there, and
+   measure availability. The verified local disposable stack is not a monitored
+   deployment. This also lifts project organization and documentation.
 2. **Scalability (+2 to 9):** run concurrent uploads, searches, and reviewer
    actions against a multi-worker deployment; replace or shard the SQLite writer
    and move the limiter out of process.
