@@ -108,8 +108,12 @@ from a disposable real FastAPI/Chromium HttpOnly-cookie login/logout scenario.
 
 ### Re-verified (8 December 2026)
 
-- Backend: 248 passed, 1 skipped (Windows symlink-creation privilege unavailable).
+- Backend: 248 unittest tests passed (4 skipped on Linux CI where trained
+  artifacts are absent) and 19 retention/backup pytest tests passed.
 - Frontend: 20 unit tests passed; ESLint and production build clean (18 routes).
+- CI: jobs pin `ubuntu-24.04`; the moving `ubuntu-latest` tag now resolves to
+  Ubuntu 26.04, which Playwright 1.58 does not support. The retention pytest
+  suite is installed from `requirements-dev.txt` and runs as a separate step.
 - Chromium: 17 browser scenarios passed against a disposable real FastAPI
   backend, including cookie login/logout revocation, all five assurance tabs,
   public fragment handling and request races.

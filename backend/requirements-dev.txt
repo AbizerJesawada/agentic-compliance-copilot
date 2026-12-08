@@ -1,0 +1,4 @@
+# Test-only dependencies. These are not installed in runtime containers.
+# The retention safety suite uses pytest fixtures and assertions; the remaining
+# suites use unittest. CI runs both.
+pytest==9.2.0

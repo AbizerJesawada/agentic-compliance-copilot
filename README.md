@@ -132,7 +132,9 @@ frontend (Next.js)  ──HTTP──▶  FastAPI
 
 ```powershell
 # backend (from backend/)
+python -m pip install -r requirements-dev.txt
 $env:PYTHONPATH="."; python -m unittest discover -s tests -t .
+$env:PYTHONPATH="."; python -m pytest -q tests/test_retention_ops.py
 # frontend (from frontend/)
 npm ci
 npm test

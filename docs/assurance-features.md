@@ -99,7 +99,8 @@ those inputs. No external sharing is performed automatically.
 
 ## Verification recorded on 8 December 2026
 
-- Native backend suite: **248 passed**, one Windows symlink-privilege test skipped.
+- Native backend suite: **248 unittest tests and 19 retention pytest tests passed**;
+  four skips on Linux CI (absent trained artifacts).
 - Frontend: **20 unit tests passed**; ESLint and TypeScript checks passed.
 - Chromium: **17 browser scenarios passed**, including all five tabs, role and
   revision handling, cancellation, redacted previews, inert public text,

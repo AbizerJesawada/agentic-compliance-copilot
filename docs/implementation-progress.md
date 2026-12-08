@@ -94,7 +94,8 @@ Live uvicorn smoke test (`httpx`, temp data dir, two real accounts):
 
 ## Current verification
 
-- Backend: **248 tests pass, 1 skipped** (Windows symlink-creation privilege).
+- Backend: **248 unittest tests plus 19 retention pytest tests** pass; skips are
+  platform/model-artifact dependent (4 skipped in Linux CI).
 - Frontend: **20 unit tests** and **17 Chromium scenarios** pass; `tsc` clean,
   `eslint` clean, production build **18 routes**.
 - Docker assurance smoke: **9/9 checks** pass on a disposable Compose project.
@@ -128,7 +129,7 @@ reach a target.
 | 7 | Reliability | 8 | 9 | Atomic reviews, audit rollback, monitor retry, index recovery, readiness fail-closed, NLI degradation, and a measured lossless SQLite backup/restore with integrity check. No deployed fault injection. |
 | 8 | Security | 7 | 8 | scrypt + dummy hash, throttling, audited logins, role/owner checks, security headers, path containment tests. No independent threat-model review or deployed isolation retest. |
 | 9 | Scalability | 5 | 7 | 600-document retrieval test, measured 8-worker write throughput (71.5/s median, 0 errors), bounded fusion. SQLite single-writer and the in-process limiter still cap multi-replica scaling. |
-| 10 | Testing and evaluation | 9 | 9 | 248 backend tests plus 20 frontend unit and 17 Chromium scenarios; official ContractNLI test split run once; five obligation sets with a disclosed first-run history and a clean v5 held-out run; agent benchmark; performance/recovery benchmark. v5 is author-written; no independent annotation. |
+| 10 | Testing and evaluation | 9 | 9 | 248 unittest plus 19 retention tests, 20 frontend unit and 17 Chromium scenarios; official ContractNLI test split run once; five obligation sets with a disclosed first-run history and a clean v5 held-out run; agent benchmark; performance/recovery benchmark. v5 is author-written; no independent annotation. |
 | 11 | Documentation | 8 | 8 | Evaluation, obligations, agent, README, progress log. No fresh-host walkthrough. |
 | 12 | Innovation | 8 | 9 | Typed obligation graph with verbatim edges, evidence-test compiler, contradiction provenance (primary record vs summary), learned reranker. Comparative agent evidence is mixed. |
 | 13 | Real-world usefulness | 9 | 9 | Obligations, evidence tests, review gates, exports, graph UI, held-out results. Still no practitioner task-completion or reviewer-agreement study. |

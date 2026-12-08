@@ -276,11 +276,14 @@ because a single run varies by ~20%. Report:
 
 ```bash
 cd backend
+python -m pip install -r requirements-dev.txt
 $env:PYTHONPATH="."; python -m unittest discover -s tests -t .
+$env:PYTHONPATH="."; python -m pytest -q tests/test_retention_ops.py
 ```
 
-**248 tests pass, 1 skipped** (the skip requires Windows symlink-creation
-privilege). The suite runs
+**248 unittest tests plus 19 retention-and-backup tests pass.** Skips depend on
+the host: trained-model artifacts are absent on CI, and Windows may withhold
+symlink-creation privilege. The suite runs
 against a throwaway data directory (see `tests/__init__.py`) so it never writes
 into the source tree. It covers
 obligation extraction and edges, conflict detection, evidence tests, grounding,

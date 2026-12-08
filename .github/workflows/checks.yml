@@ -4,7 +4,7 @@ on: [push, pull_request]
 
 jobs:
   backend:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -14,10 +14,16 @@ jobs:
           cache: pip
           cache-dependency-path: |
             backend/requirements.txt
+            backend/requirements-dev.txt
             mcp-server/requirements.txt
       - run: python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch==2.15.0+cpu'
-      - run: python -m pip install -r backend/requirements.txt -r mcp-server/requirements.txt
+      - run: python -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt -r mcp-server/requirements.txt
       - run: python -m unittest discover -s tests -v
+        working-directory: backend
+        env:
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+      - run: python -m pytest -q tests/test_retention_ops.py
         working-directory: backend
         env:
           HF_HUB_OFFLINE: '1'
@@ -44,7 +50,7 @@ jobs:
       - run: python verify_local_runtime.py
         working-directory: backend
   frontend:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
       run:
@@ -62,7 +68,9 @@ jobs:
       - run: npm run build
       - run: npm audit --audit-level=high
   browser:
-    runs-on: ubuntu-latest
+    # Playwright 1.58 does not support the Ubuntu 26.04 image now used by
+    # ubuntu-latest. Pin a supported LTS instead of tracking the moving tag.
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4

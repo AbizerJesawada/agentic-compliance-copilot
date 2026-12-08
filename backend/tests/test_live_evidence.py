@@ -221,7 +221,7 @@ class LiveEvaluationTests(unittest.TestCase):
 
 class LiveApiTests(unittest.TestCase):
     def setUp(self):
-        folder = Path(self.enterContext(TemporaryDirectory(dir="C:/Project")))
+        folder = Path(self.enterContext(TemporaryDirectory()))
         self.enterContext(patch.object(workspace_store, "DATABASE_PATH", folder / "state.sqlite3"))
         self.enterContext(patch.object(audit_trail, "AUDIT_FILE", folder / "legacy.json"))
         self.enterContext(patch.object(auth, "USERS_FILE", folder / "users.json"))
