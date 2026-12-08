@@ -1,9 +1,22 @@
 # Agentic Compliance Copilot
 
+[![Checks](https://github.com/AbizerJesawada/agentic-compliance-copilot/actions/workflows/checks.yml/badge.svg)](https://github.com/AbizerJesawada/agentic-compliance-copilot/actions/workflows/checks.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 A private workspace for compliance evidence. Upload policies and contracts, ask
 grounded questions with citations, extract a typed obligation graph, compile the
 evidence tests an auditor would run, and investigate claims with an agent that
 shows every step it took.
+
+**Stack:** Python 3.11 · FastAPI · SQLite (WAL) · Chroma · Next.js 16 · React 19 ·
+TypeScript · Tailwind · Docker Compose · Playwright
+
+**Verified locally:** 280 backend tests (261 unittest plus 19 retention/pytest),
+20 frontend unit tests and 17 Chromium browser scenarios pass; a 9-check
+synthetic Docker Compose smoke covers the five assurance workflows. CI runs the
+backend, frontend and browser jobs on Ubuntu 24.04 for every push. Counts and
+reproduction commands are in [Evaluation](docs/evaluation.md); the scope boundary
+is in [pilot readiness](docs/pilot-readiness.md).
 
 ## What it does
 
