@@ -101,7 +101,7 @@ Last updated: 2026-12-08
 
 | Area | Change | Verification |
 |---|---|---|
-| Backend lint | `backend/pyproject.toml` adds a focused Ruff E4/E7/E9/F gate; 18 unused imports, locals and dead assignments removed; CI installs Ruff from `requirements-dev.txt` and runs it before the suites | `ruff check app tests` clean; 261 unittest and 18 retention tests pass |
+| Backend lint | `backend/pyproject.toml` adds a focused Ruff E4/E7/E9/F gate; 18 unused imports, locals and dead assignments removed; CI installs Ruff from `requirements-dev.txt` and runs it before the suites | `ruff check app tests` clean; 262 unittest and 18 retention tests pass |
 | Vulnerability reporting | GitHub private vulnerability reporting enabled; `SECURITY.md` states the reporting channel, scope and the absence of an independent review | API state `enabled: true`; policy links checked |
 
 ## Landed (round 7 — demo and responsive polish)
@@ -110,6 +110,7 @@ Last updated: 2026-12-08
 |---|---|---|
 | Walkthrough | `docs/screenshots/demo.gif`: 22-second screen capture of the grounded answer, obligations, assurance workspace and dashboard using only the bundled synthetic documents | 1.74 MB, 6 fps, no provider or customer data |
 | Navigation | The health pill is hidden below 1440 px because it collided with the desktop "More" menu at 1280 px; the chat header still shows health | 20 unit tests, ESLint and production build clean |
+| Static analysis | CodeQL for Python and TypeScript on push, PR and weekly; Dependabot grouped monthly minor/patch updates with majors left for review. Fixed legacy SHA-256 password verification and a polynomial-ReDoS scope regex; ten path-injection findings dismissed as documented false positives under `require_data_path`/registry containment | CodeQL green; 0 open alerts; 262 backend tests |
 
 ## Verified end-to-end
 
@@ -129,9 +130,12 @@ Live uvicorn smoke test (`httpx`, temp data dir, two real accounts):
 
 ## Current verification
 
-- Backend: **261 unittest tests plus 19 retention pytest tests** pass; skips are
+- Backend: **262 unittest tests plus 19 retention pytest tests** pass; skips are
   platform/model-artifact dependent (4 skipped in Linux CI). The focused Ruff
   E4/E7/E9/F gate is clean.
+- Static analysis: CodeQL Python and TypeScript are green with **0 open alerts**;
+  two real findings were fixed and ten path-injection false positives were
+  dismissed with a recorded containment rationale.
 - Frontend: **20 unit tests** and **17 Chromium scenarios** pass; `tsc` clean,
   `eslint` clean, production build **18 routes**.
 - Docker assurance smoke: **9/9 checks** pass on local Docker Desktop and a clean
@@ -166,7 +170,7 @@ reach a target.
 | 7 | Reliability | 8 | 9 | Atomic reviews, audit rollback, monitor retry, index recovery, readiness fail-closed, NLI degradation, and a measured lossless SQLite backup/restore with integrity check. No deployed fault injection. |
 | 8 | Security | 7 | 8 | scrypt + dummy hash, throttling, audited logins, role/owner checks, security headers, path containment tests. No independent threat-model review or deployed isolation retest. |
 | 9 | Scalability | 5 | 7 | 600-document retrieval test, measured 8-worker write throughput (71.5/s median, 0 errors), bounded fusion. SQLite single-writer and the in-process limiter still cap multi-replica scaling. |
-| 10 | Testing and evaluation | 9 | 9 | 261 unittest plus 19 retention tests, 20 frontend unit and 17 Chromium scenarios; official ContractNLI test split run once; five obligation sets with a disclosed first-run history and a clean v5 held-out run; agent benchmark; performance/recovery benchmark. v5 is author-written; no independent annotation. |
+| 10 | Testing and evaluation | 9 | 9 | 262 unittest plus 19 retention tests, 20 frontend unit and 17 Chromium scenarios; official ContractNLI test split run once; five obligation sets with a disclosed first-run history and a clean v5 held-out run; agent benchmark; performance/recovery benchmark. v5 is author-written; no independent annotation. |
 | 11 | Documentation | 8 | 8 | Evaluation, obligations, agent, authentication, operations, architecture map and README. No manual production-like deployment walkthrough. |
 | 12 | Innovation | 8 | 9 | Typed obligation graph with verbatim edges, evidence-test compiler, contradiction provenance (primary record vs summary), learned reranker. Comparative agent evidence is mixed. |
 | 13 | Real-world usefulness | 9 | 9 | Obligations, evidence tests, review gates, exports, graph UI, held-out results. Still no practitioner task-completion or reviewer-agreement study. |

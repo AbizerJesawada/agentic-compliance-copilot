@@ -13,7 +13,7 @@ shows every step it took.
 **Stack:** Python 3.11 · FastAPI · SQLite (WAL) · Chroma · Next.js 16 · React 19 ·
 TypeScript · Tailwind · Docker Compose · Playwright
 
-**Verified:** 280 backend tests (261 unittest plus 19 retention/pytest),
+**Verified:** 281 backend tests (262 unittest plus 19 retention/pytest),
 20 frontend unit tests and 17 Chromium browser scenarios are green, with
 platform-dependent skips documented. A 9-check synthetic Docker Compose smoke
 covers the five assurance workflows on local Docker Desktop and a clean
@@ -195,6 +195,8 @@ numbers and methodology.
 
 CodeQL analyzes Python and TypeScript on every main push and weekly; Dependabot
 groups monthly minor/patch updates and leaves major bumps for manual review.
+CodeQL is currently clean (0 open alerts); this is static analysis, not an
+independent security review.
 
 ## Deployment boundary
 

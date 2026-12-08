@@ -19,6 +19,20 @@ Backend `.env` loads before settings construction, without overriding explicit e
 
 Docker explicitly sets `COMPLIANCE_DATA_DIR=/workspace/data`, owned by non-root UID 10001. Compose pins this same path and shares its named volume between API and monitor-worker; both receive the same backend env file and origins. If mounting an existing host volume, make it writable only by the intended service UID. Back up SQLite state and users together; session/rate-limit state is security-sensitive. WAL SQLite sharing is intended for workers on one host/local volume, not multiple hosts over unreliable network filesystems.
 
+## Static analysis and path-injection triage
+
+CodeQL runs for Python and TypeScript on main pushes, pull requests and a weekly
+schedule. Two findings were fixed rather than suppressed: legacy SHA-256
+password verification was removed, and the exclusive-scope matcher was rewritten
+as a linear pattern.
+
+Ten `py/path-injection` findings are dismissed as false positives, with the
+reason recorded on each alert rather than hidden. Every file read is either
+validated by `require_data_path` — which rejects NUL and `..` components before
+resolving, then checks containment inside a fixed directory — or uses a
+server-owned registry/chunk path. CodeQL does not model `Path.is_relative_to()`
+as a sanitizer. This is static analysis, not an independent security review.
+
 ## Boundaries
 
 This is minimal first-party authentication, not an identity provider. There is no password-reset workflow, administrative session list/revoke-all UI, multi-factor login, or distributed Redis quota service. Logout revokes the presented sessions, not every device. Rotating `TOKEN_SECRET` invalidates all existing signatures. Replacing an account's password/role with the supported `app.create_user` CLI revokes all of that account's sessions. Direct manual edits to the users file are not a supported credential-reset workflow and do not trigger this revocation; rotate the secret for emergency global revocation. Protect filesystem access, backups and reverse-proxy configuration accordingly. Model/network service installation and Docker runtime execution are outside the focused Python regression tests.
