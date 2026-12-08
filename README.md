@@ -2,6 +2,7 @@
 
 [![Checks](https://github.com/AbizerJesawada/agentic-compliance-copilot/actions/workflows/checks.yml/badge.svg)](https://github.com/AbizerJesawada/agentic-compliance-copilot/actions/workflows/checks.yml)
 [![Docker runtime smoke](https://github.com/AbizerJesawada/agentic-compliance-copilot/actions/workflows/docker-smoke.yml/badge.svg)](https://github.com/AbizerJesawada/agentic-compliance-copilot/actions/workflows/docker-smoke.yml)
+[![CodeQL](https://github.com/AbizerJesawada/agentic-compliance-copilot/actions/workflows/codeql.yml/badge.svg)](https://github.com/AbizerJesawada/agentic-compliance-copilot/actions/workflows/codeql.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 A private workspace for compliance evidence. Upload policies and contracts, ask
@@ -191,6 +192,9 @@ python -B backend/scripts/docker_assurance_smoke.py
 The research harnesses under `backend/research/` reproduce the retrieval and
 NLI measurements on ContractNLI. See [evaluation](docs/evaluation.md) for
 numbers and methodology.
+
+CodeQL analyzes Python and TypeScript on every main push and weekly; Dependabot
+groups monthly minor/patch updates and leaves major bumps for manual review.
 
 ## Deployment boundary
 

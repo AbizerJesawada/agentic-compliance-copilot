@@ -11,10 +11,10 @@ JURISDICTIONS = {
     "canada": "Canada", "australia": "Australia", "india": "India",
 }
 EXCLUSIVE_SCOPE = re.compile(
-    r"(?:^|[.!?\n]\s*)(?:this (?:policy|requirement) applies only (?:in|to)|"
+    r"(?:this (?:policy|requirement) applies only (?:in|to)|"
     r"scope (?:is )?(?:limited|restricted) to) "
     r"(?:the )?(European Union|United States|Australia|Canada|India|EU|US)"
-    r"(?: (?:sites|subsidiaries|operations))?\s*(?=[.]|$)",
+    r"(?: (?:sites|subsidiaries|operations))?",
     re.IGNORECASE,
 )
 

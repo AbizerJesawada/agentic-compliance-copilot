@@ -1,5 +1,6 @@
 """Focused regressions: cookie sessions, revocation, CSRF and shared budgets."""
 import concurrent.futures
+import hashlib
 import os
 import unittest
 from pathlib import Path
@@ -39,6 +40,10 @@ class AuthHardeningTests(unittest.TestCase):
         return self.client.post("/documents/auth/login", json={
             "username": "alice", "password": "correct-horse-battery",
         }, headers=self.origin)
+
+    def test_legacy_sha256_password_hash_is_rejected(self):
+        legacy = "salt$" + hashlib.sha256(b"salt:correct-horse-battery").hexdigest()
+        self.assertFalse(auth.verify_password("correct-horse-battery", legacy))
 
     def test_cookie_restore_csrf_logout_revokes_bearer(self):
         response = self.login()

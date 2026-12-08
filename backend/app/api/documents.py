@@ -110,8 +110,13 @@ class GapAnalysisRequest(BaseModel):
     checklist: str = Field(min_length=1, max_length=20000)
 
 def require_data_path(value: str, directory: Path) -> Path:
-    path = Path(value)
-    if not path.resolve().is_relative_to(directory.resolve()):
+    raw = Path(value)
+    # Reject traversal before constructing/resolving the path, then keep the
+    # resolved containment check as a defence-in-depth backstop.
+    if "\x00" in value or any(part == ".." for part in raw.parts):
+        raise HTTPException(status_code=400, detail="Path is outside the data directory.")
+    path = raw.resolve()
+    if not path.is_relative_to(directory.resolve()):
         raise HTTPException(status_code=400, detail="Path is outside the data directory.")
     if not path.is_file():
         raise HTTPException(status_code=404, detail="Data file not found.")

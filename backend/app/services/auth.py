@@ -39,14 +39,12 @@ def hash_password(password: str) -> str:
 
 def verify_password(password: str, stored_hash: str) -> bool:
     try:
-        if stored_hash.startswith("scrypt$"):
-            _, salt, digest = stored_hash.split("$")
-            computed = hashlib.scrypt(
-                password.encode(), salt=bytes.fromhex(salt), n=16384, r=8, p=1,
-            ).hex()
-        else:
-            salt, digest = stored_hash.split("$")
-            computed = hashlib.sha256(f"{salt}:{password}".encode()).hexdigest()
+        if not stored_hash.startswith("scrypt$"):
+            return False
+        _, salt, digest = stored_hash.split("$")
+        computed = hashlib.scrypt(
+            password.encode(), salt=bytes.fromhex(salt), n=16384, r=8, p=1,
+        ).hex()
     except (ValueError, TypeError):
         return False
     return hmac.compare_digest(computed, digest)
