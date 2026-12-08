@@ -12,11 +12,12 @@ shows every step it took.
 TypeScript · Tailwind · Docker Compose · Playwright
 
 **Verified locally:** 280 backend tests (261 unittest plus 19 retention/pytest),
-20 frontend unit tests and 17 Chromium browser scenarios pass; a 9-check
-synthetic Docker Compose smoke covers the five assurance workflows. CI runs the
-backend, frontend and browser jobs on Ubuntu 24.04 for every push. Counts and
-reproduction commands are in [Evaluation](docs/evaluation.md); the scope boundary
-is in [pilot readiness](docs/pilot-readiness.md).
+20 frontend unit tests and 17 Chromium browser scenarios are green, with
+platform-dependent skips documented; a 9-check synthetic Docker Compose smoke
+covers the five assurance workflows. CI runs the backend, frontend and browser
+jobs on Ubuntu 24.04 for every push. Counts and reproduction commands are in
+[Evaluation](docs/evaluation.md); the scope boundary is in
+[pilot readiness](docs/pilot-readiness.md).
 
 ## What it does
 
