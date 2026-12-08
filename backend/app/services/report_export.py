@@ -82,7 +82,7 @@ def controls_to_csv(controls: list[dict]) -> tuple[str, str]:
 def risk_report_to_pdf(risk_reports: list[dict]) -> tuple[bytes, str]:
     try:
         from reportlab.lib.pagesizes import letter
-        from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+        from reportlab.lib.styles import getSampleStyleSheet
         from reportlab.lib.units import inch
         from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
     except ImportError:

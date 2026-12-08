@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from app.api.access import current_user
 from app.api.vendor_promises import router
 from app.core import workspace_store
-from app.services import assurance_store, audit_trail, document_registry
+from app.services import audit_trail, document_registry
 from app.services.vendor_promises import evaluate
 
 

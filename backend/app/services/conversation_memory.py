@@ -66,7 +66,6 @@ def _ensure(db) -> None:
 
 
 def load_conversation(session_id: str, owner: str) -> list[dict]:
-    key = session_key(owner, session_id)
     with transaction() as db:
         _ensure(db)
         rows = db.execute(

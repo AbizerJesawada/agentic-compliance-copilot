@@ -15,7 +15,6 @@ import json
 import os
 import secrets
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
 from app.core.config import settings
 from app.core.migrations import ensure_schema_objects

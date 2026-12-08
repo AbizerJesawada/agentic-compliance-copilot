@@ -167,6 +167,7 @@ paths, trust boundary and optional-model failure behaviour.
 ```powershell
 # backend (from backend/)
 python -m pip install -r requirements-dev.txt
+python -m ruff check app tests
 $env:PYTHONPATH="."; python -m unittest discover -s tests -t .
 $env:PYTHONPATH="."; python -m pytest -q tests/test_retention_ops.py
 # frontend (from frontend/)
@@ -199,6 +200,7 @@ decisions remain the control of record.
 
 - [Hardening changes, recovery and validation](docs/hardening-2026-12.md)
 - [Session security and deployment requirements](docs/security-hardening.md)
+- [Security policy and private reporting](SECURITY.md)
 - [Current-version hybrid retrieval and repair](retrieval-hardening.md)
 - [Architecture](docs/architecture.md) and [workflow diagram](docs/workflow.md)
 - [Obligation graph and evidence tests](docs/obligations.md)

@@ -1,5 +1,4 @@
 import json
-import sqlite3
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -7,7 +6,6 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from app.agent.models import ToolCall
 from app.agent.runtime import EvidenceAgent, coverage, plan, single_shot
 from app.agent.tools import Tool, ToolRegistry, verify_claim
 from app.core import migrations, workspace_store

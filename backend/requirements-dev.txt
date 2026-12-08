@@ -1,4 +1,5 @@
 # Test-only dependencies. These are not installed in runtime containers.
 # The retention safety suite uses pytest fixtures and assertions; the remaining
-# suites use unittest. CI runs both.
+# suites use unittest. CI runs both and a focused Ruff correctness gate.
 pytest==9.2.0
+ruff==0.17.6

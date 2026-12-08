@@ -224,7 +224,7 @@ def critical_mismatch(claim: str, evidence: str) -> str | None:
 
 def _nli_support(sentence: str, passage: str) -> tuple[bool, float] | None:
     try:
-        from app.nli.model import NLIUnavailable, classify_pair
+        from app.nli.model import classify_pair
         prediction = classify_pair(passage, sentence)
     except Exception:
         return None

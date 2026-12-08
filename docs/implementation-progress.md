@@ -97,6 +97,13 @@ Last updated: 2026-12-08
 | Repository presentation | CI and Docker badges, stack/verification summary, MIT license, GitHub description and topics | clean tree; raw image URLs return 200 |
 | Linux container smoke | Manual `Docker runtime smoke` workflow dispatched on a clean GitHub-hosted Ubuntu 24.04 runner | 9/9 checks passed, API 2.1.0, run `48099138103`; artifacts retained 7 days |
 
+## Landed (round 6 — backend correctness gate)
+
+| Area | Change | Verification |
+|---|---|---|
+| Backend lint | `backend/pyproject.toml` adds a focused Ruff E4/E7/E9/F gate; 18 unused imports, locals and dead assignments removed; CI installs Ruff from `requirements-dev.txt` and runs it before the suites | `ruff check app tests` clean; 261 unittest and 18 retention tests pass |
+| Vulnerability reporting | GitHub private vulnerability reporting enabled; `SECURITY.md` states the reporting channel, scope and the absence of an independent review | API state `enabled: true`; policy links checked |
+
 ## Verified end-to-end
 
 Live uvicorn smoke test (`httpx`, temp data dir, two real accounts):
@@ -116,7 +123,8 @@ Live uvicorn smoke test (`httpx`, temp data dir, two real accounts):
 ## Current verification
 
 - Backend: **261 unittest tests plus 19 retention pytest tests** pass; skips are
-  platform/model-artifact dependent (4 skipped in Linux CI).
+  platform/model-artifact dependent (4 skipped in Linux CI). The focused Ruff
+  E4/E7/E9/F gate is clean.
 - Frontend: **20 unit tests** and **17 Chromium scenarios** pass; `tsc` clean,
   `eslint` clean, production build **18 routes**.
 - Docker assurance smoke: **9/9 checks** pass on local Docker Desktop and a clean
@@ -145,7 +153,7 @@ reach a target.
 | 1 | System architecture | 8 | 8 | Modular APIs, obligation graph, learned/NLI backends, recovery tests. No deployed fault injection; Linux-host ACLs and multi-node deployment unverified. |
 | 2 | Agentic AI | 7 | 8 | Measured agent-vs-single-shot run: safe accuracy 1.0 vs 0.9286, contradiction 1/1 vs 0/1. Exact accuracy is lower; sample is 14 questions. |
 | 3 | LLM engineering | 8 | 8 | Trained NLI macro-F1 0.6523; zero-shot below majority; provider fallback and input screening. Contradiction precision 0.41; no independent error annotation. |
-| 4 | Code quality | 7 | 8 | `documents.py` 916 → ~699 lines, pipeline/report modules extracted; frontend static analysis clean. No backend type checker/linter gate; router still large. |
+| 4 | Code quality | 7 | 8 | `documents.py` 916 → ~699 lines, pipeline/report modules extracted; frontend static analysis clean; backend Ruff E4/E7/E9/F correctness gate added. No backend type checker; router still large. |
 | 5 | Project organization | 8 | 8 | Workflow modules, sample-data benchmarks, reproducible commands, honest docs. Fresh Ubuntu 24.04 CI smoke passes; no manual production-like deployment walkthrough. |
 | 6 | Performance | 7 | 8 | Measured p50/p95 for retrieval (254/262 ms over 500 docs), fusion (30.0/31.4 ms), and 200-clause analysis (61 ms). No memory profile or inverted index; cost is O(corpus) per query. |
 | 7 | Reliability | 8 | 9 | Atomic reviews, audit rollback, monitor retry, index recovery, readiness fail-closed, NLI degradation, and a measured lossless SQLite backup/restore with integrity check. No deployed fault injection. |

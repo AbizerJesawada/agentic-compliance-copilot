@@ -180,7 +180,7 @@ def _execute_document_job(job_id: str, *, retry_failed: bool = False) -> dict:
         else:
             document_jobs.finish_job(job_id, result, expected_attempt=job["attempts"])
         return result
-    except Exception as failure:
+    except Exception:
         document_jobs.fail_job(job_id, "Document processing failed. Review the source and retry the operation.", expected_attempt=job["attempts"])
         raise
 
@@ -210,7 +210,6 @@ def process_uploaded_job(job: dict) -> dict:
             detail="Could not extract text from the uploaded document.",
         ) from error
 
-    extracted_text_filename = f"{file_path.stem}.txt"
     extracted_text_path = Path(payload["extracted_text_path"])
     extracted_text_path.parent.mkdir(parents=True, exist_ok=True)
     write_text_atomically(extracted_text_path, extracted_text)
@@ -243,7 +242,7 @@ def process_uploaded_job(job: dict) -> dict:
             index_result = index_chunks_file(chunks_path)
             index_error = None
 
-        except Exception as error:
+        except Exception:
             index_result = None
             index_error = "The search index could not finish processing the document."
 
@@ -383,7 +382,7 @@ def get_document_job(job_id: str, user: CurrentUser):
 
 @router.post("/jobs/{job_id}/retry", dependencies=[Depends(limit_workflow("document_job_retry", 10))])
 def retry_document_job(job_id: str, user: CurrentUser):
-    job = visible_document_job(job_id, user)
+    visible_document_job(job_id, user)
     return execute_document_job(job_id, retry_failed=True)
 
 

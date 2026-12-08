@@ -185,7 +185,6 @@ def _features(query: str, matches: list[dict]) -> list[list[float]]:
     weighted_scores = [
         sum(weights.get(term, 0.0) for term in query_terms & row) for row in terms
     ]
-    lexical_scores = [len(query_terms & row) for row in terms]
     bm25_scores = _bm25_scores(_tokenize(query), [_tokenize(text) for text in texts])
     bm25_max = max(bm25_scores, default=1.0)
     context_scores = [
