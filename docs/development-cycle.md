@@ -1,5 +1,10 @@
 # Development cycle and quality reassessment
 
+> Historical reassessment from the 7.5/10 phase. Scores and gaps below are kept
+> as recorded; see [implementation-progress](implementation-progress.md) for the
+> current 8.2/10 scorecard and [hardening-2026-12](hardening-2026-12.md) for the
+> December validation results.
+
 ## Delivered
 
 1. Evidence investigations combine period-aware discovery, counterevidence

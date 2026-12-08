@@ -183,5 +183,6 @@ testable:
 - Trained NLI contradiction precision is 0.41; NLI is off by default.
 - The agent is safer but not always more label-accurate than single-shot.
 - Performance is measured, not optimised; retrieval is O(corpus) per query.
-- No Docker/container parity in this environment.
-- No `.git` history in the workspace, so changes cannot be committed here.
+- Container validation is local Docker Desktop (Windows host, Linux containers);
+  Linux-host ACLs, other orchestrators and multi-node deployment are unverified.
+- No independent security or threat-model review has been performed.

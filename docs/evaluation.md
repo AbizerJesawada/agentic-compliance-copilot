@@ -354,8 +354,10 @@ caveats and sample-size guidance (rule of three) are in the
    of more steps.
 7. **Performance is measured, not optimised.** The lexical scan is O(corpus) per
    query; there is no inverted index, memory profile, or multi-worker load test.
-8. **No Docker/container parity** in this environment.
-9. **No `.git` history** in the workspace, so changes cannot be committed here.
+8. **Container validation is local Docker Desktop** (Windows host, Linux
+   containers) plus the synthetic Compose smoke. Linux-host ACL behavior,
+   other orchestrators and multi-node deployment are unverified.
+9. **No independent security or threat-model review** has been performed.
 
 ## Rotated credentials
 

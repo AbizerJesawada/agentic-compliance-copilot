@@ -1,5 +1,9 @@
 # Agentic Compliance Copilot | ChatGPT Work handoff
 
+> Historical handoff snapshot from 24 November 2026. Its 6.4/10 score and open
+> items predate the December work; the current record is
+> [implementation-progress](docs/implementation-progress.md).
+
 Prepared 24 November 2026. Start with this file, then run the clean snapshot against the bundled synthetic documents.
 
 ## Mission and ownership
