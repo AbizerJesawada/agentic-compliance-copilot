@@ -168,6 +168,7 @@ decisions remain the control of record.
 - [Obligation graph and evidence tests](docs/obligations.md)
 - [Evidence agent](docs/agent.md)
 - [Evaluation methodology and results](docs/evaluation.md)
+- [Blind independent-evaluation kit](docs/independent-evaluation-kit.md)
 - [Operations, migration, and backup guide](docs/operations.md)
 - [Hardening review and benchmarks](docs/quality-review.md)
 - [Implementation progress log](docs/implementation-progress.md)

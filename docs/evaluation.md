@@ -281,7 +281,7 @@ $env:PYTHONPATH="."; python -m unittest discover -s tests -t .
 $env:PYTHONPATH="."; python -m pytest -q tests/test_retention_ops.py
 ```
 
-**248 unittest tests plus 19 retention-and-backup tests pass.** Skips depend on
+**261 unittest tests plus 19 retention-and-backup tests pass.** Skips depend on
 the host: trained-model artifacts are absent on CI, and Windows may withhold
 symlink-creation privilege. The suite runs
 against a throwaway data directory (see `tests/__init__.py`) so it never writes
@@ -304,6 +304,32 @@ npm run build
 - ESLint: clean
 - Production build: 18 routes (17 pages plus `_not-found`)
 
+## Blind independent-evaluation tooling
+
+`backend/independent_eval_kit.py` builds a blinded packet from exported answers,
+reports inter-annotator agreement (percent agreement and Cohen's kappa) and
+scores final annotations against system decisions, including the false-assurance
+cell, citation flags and an error-type breakdown.
+
+```bash
+cd backend
+python -B independent_eval_kit.py packet --from-outputs ./answers.json \
+  --out ./packet.json --key ./key.json --seed 42
+python -B independent_eval_kit.py agreement --packet ./packet.json \
+  --annotations ./reviewer-a.json ./reviewer-b.json
+python -B independent_eval_kit.py score --packet ./packet.json --key ./key.json \
+  --annotations ./final.json --strict
+```
+
+The kit removes decisions, categories and source ids from the packet and binds
+annotations to the packet hash. It **cannot** make labels independent or verify
+that annotators are unaffiliated; those remain organizational requirements. A
+tooling dry run on the 28 authored cases (labels synthesized from the same gold,
+so circular) exercised packet blinding, hash binding, confusion accounting and
+exit codes; it is not evidence of accuracy. The query schema, metrics, kappa
+caveats and sample-size guidance (rule of three) are in the
+[blind independent-evaluation kit](independent-evaluation-kit.md).
+
 ## Known limitations (honest)
 
 1. **Only v5 is a clean unseen obligation set, and it is small** (3 documents,
@@ -313,7 +339,8 @@ npm run build
    than hidden.
 2. **The obligation sets are author-written.** They are verbatim-checked against
    the source text, but there is no independent annotation or inter-annotator
-   agreement study.
+   agreement study. The [blind annotation kit](independent-evaluation-kit.md)
+   makes such a study reproducible; none has been run.
 3. **`without …` carve-outs are not extracted as exceptions.** They are handled
    as restrictive qualifiers for conflict detection but not emitted as exception
    fields or edges.

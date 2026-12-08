@@ -26,7 +26,7 @@ Docker Desktop/Linux containers; counts and timings below are from the latest ru
 | Retention | PASS: explicit dry run, wrong confirmation rejected, matching plan applied/audited, expired synthetic excerpts tombstoned in current records and history, protected records retained. |
 | Post-restore functionality | PASS: existing accounts could sign in again; restored contract and CSV source files supported a real deterministic vendor evaluation. |
 | Measured rehearsal interval | 16.98 seconds from starting restore through retention checks, controlled restart and source-backed evaluation. This small-case observation is **not an RTO/SLA**. |
-| Backend isolated suite | 248 unittest tests and 19 retention pytest tests passed; 4 skips on Linux CI (absent trained artifacts) and 2 on Windows (symlink privilege). |
+| Backend isolated suite | 261 unittest tests and 19 retention pytest tests passed; 4 skips on Linux CI (absent trained artifacts) and 2 on Windows (symlink privilege). |
 | Frontend regression | 20 unit tests, ESLint and TypeScript passed; 17 Chromium scenarios passed, including the real cookie-session test. The API transport now normalizes reverse-proxy prefixes for session handling. |
 | Safety challenge suite | 28 authored synthetic cases; five initial false accepts exposed and fixed with conservative entity/scope/actor/temporal vetoes; zero remaining false accepts/rejects/errors on this suite. Real-world/provider accuracy remains not assessed. |
 
@@ -115,6 +115,9 @@ privacy and records owners must approve real retention rules and deletion covera
   gold annotations and fixed held-out splits; false-assurance, citation, abstention
   and entity/scope/temporal error analysis. The authored synthetic suite is a
   regression gate, not a benchmark of Gemini/Ollama or real legal correctness.
+  The [blind annotation kit](independent-evaluation-kit.md) makes packet
+  generation, agreement and scoring reproducible, but it does not itself make
+  labels independent or documents representative.
 - **Actual infrastructure:** owned domain, publicly/enterprise trusted HTTPS,
   domain-specific HSTS after review, ingress/firewall policy, patching/vulnerability
   management, trusted proxy/IP policy, secret management/rotation, storage encryption.

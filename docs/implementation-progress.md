@@ -76,6 +76,16 @@ Last updated: 2026-12-08
 | Regression tests | three obligation tests (recipient near-miss, narrower-permission conflict, no duplicate `unless` edge) plus report-path containment | 109 tests pass, 1 skipped |
 | Test isolation | `tests/__init__.py` points `COMPLIANCE_DATA_DIR` at a throwaway directory before app import; suite no longer writes uploads or SQLite state into the tree | 109 tests pass with `discover -s tests -t .`; no `workspace_data` created |
 
+## Landed (round 4 — independent-evaluation tooling)
+
+| Area | Change | Verification |
+|---|---|---|
+| Blind packet | `backend/independent_eval_kit.py`: joins exported answers into a packet that omits system decisions, categories and source ids; keeps a separate key and records the blinding seed | 13 unit tests; 28-case dry run |
+| Agreement | pre-adjudication percent agreement, pairwise Cohen's kappa, unanimous count and explicit disagreement list | known-matrix kappa test |
+| Scoring | true-accept / false-assurance / false-alarm / true-reject cells, error-type breakdown, citation flags, fail-closed gate on false assurance and undecidable items | confusion and strict-exit tests |
+| Binding | annotations carry the packet SHA-256 and must cover every item exactly; reject decisions require an error type | hash, coverage and validation tests |
+| Honesty boundary | report states `independence_verified: false`, never production-ready; dry run uses labels synthesized from the same authored gold, so it validates plumbing only | [kit guide](independent-evaluation-kit.md) |
+
 ## Verified end-to-end
 
 Live uvicorn smoke test (`httpx`, temp data dir, two real accounts):
@@ -94,7 +104,7 @@ Live uvicorn smoke test (`httpx`, temp data dir, two real accounts):
 
 ## Current verification
 
-- Backend: **248 unittest tests plus 19 retention pytest tests** pass; skips are
+- Backend: **261 unittest tests plus 19 retention pytest tests** pass; skips are
   platform/model-artifact dependent (4 skipped in Linux CI).
 - Frontend: **20 unit tests** and **17 Chromium scenarios** pass; `tsc` clean,
   `eslint` clean, production build **18 routes**.
@@ -129,7 +139,7 @@ reach a target.
 | 7 | Reliability | 8 | 9 | Atomic reviews, audit rollback, monitor retry, index recovery, readiness fail-closed, NLI degradation, and a measured lossless SQLite backup/restore with integrity check. No deployed fault injection. |
 | 8 | Security | 7 | 8 | scrypt + dummy hash, throttling, audited logins, role/owner checks, security headers, path containment tests. No independent threat-model review or deployed isolation retest. |
 | 9 | Scalability | 5 | 7 | 600-document retrieval test, measured 8-worker write throughput (71.5/s median, 0 errors), bounded fusion. SQLite single-writer and the in-process limiter still cap multi-replica scaling. |
-| 10 | Testing and evaluation | 9 | 9 | 248 unittest plus 19 retention tests, 20 frontend unit and 17 Chromium scenarios; official ContractNLI test split run once; five obligation sets with a disclosed first-run history and a clean v5 held-out run; agent benchmark; performance/recovery benchmark. v5 is author-written; no independent annotation. |
+| 10 | Testing and evaluation | 9 | 9 | 261 unittest plus 19 retention tests, 20 frontend unit and 17 Chromium scenarios; official ContractNLI test split run once; five obligation sets with a disclosed first-run history and a clean v5 held-out run; agent benchmark; performance/recovery benchmark. v5 is author-written; no independent annotation. |
 | 11 | Documentation | 8 | 8 | Evaluation, obligations, agent, README, progress log. No fresh-host walkthrough. |
 | 12 | Innovation | 8 | 9 | Typed obligation graph with verbatim edges, evidence-test compiler, contradiction provenance (primary record vs summary), learned reranker. Comparative agent evidence is mixed. |
 | 13 | Real-world usefulness | 9 | 9 | Obligations, evidence tests, review gates, exports, graph UI, held-out results. Still no practitioner task-completion or reviewer-agreement study. |
@@ -150,9 +160,10 @@ testable:
    and move the limiter out of process.
 3. **Performance (+1 to 9):** add an inverted index and measure tail latency plus
    memory under sustained load.
-4. **Testing and evaluation (+1 to 10):** independently annotated multi-domain
-   obligation/conflict sets with inter-annotator agreement; v5 is still
-   author-written and small.
+4. **Testing and evaluation (+1 to 10):** run a study with the
+   [blind annotation kit](independent-evaluation-kit.md) on independently
+   annotated multi-domain obligation/conflict sets with inter-annotator agreement;
+   the tooling exists, the study does not.
 5. **LLM engineering (+1 to 9):** independent error annotation and calibrated
    contradiction thresholds; trained NLI contradiction precision is 0.41.
 6. **Agentic AI (+1 to 9):** expand the benchmark beyond 14 questions and show a
