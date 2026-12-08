@@ -11,7 +11,7 @@ python-multipart==0.0.32
 pydantic==2.13.4
 python-dotenv==1.2.2
 # Authenticated encryption for explicit offline operator backups
-cryptography==50.0.2
+cryptography==51.0.1
 
 # Vector store and retrieval
 chromadb==1.5.9
