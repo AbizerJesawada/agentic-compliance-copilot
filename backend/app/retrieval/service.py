@@ -2,9 +2,9 @@
 
 Design notes
 ------------
-* Dense retrieval supplies the candidate pool; BM25 and the weighted lexical
-  scorer run over that pool. This keeps the cost bounded and makes the fusion
-  deterministic.
+* Dense and persisted FTS5 independently supply bounded candidates. BM25 and
+  weighted lexical scoring run over their union; lexical-only evidence survives
+  dense misses. Both indexes use registry-authoritative version eligibility.
 * Reciprocal Rank Fusion (RRF) is used instead of score normalisation because
   the three scorers are not on comparable scales.
 * A cross-encoder reranker is available but **off by default**. It is only
@@ -206,7 +206,9 @@ def fuse_matches(
     semantic = [semantic_score(match.get("distance")) for match in matches]
 
     fused = reciprocal_rank_fusion(
-        [_ranking(semantic), _ranking(bm25), _ranking(lexical)],
+        [[index for index in _ranking(semantic) if matches[index].get("distance") is not None],
+         [index for index in _ranking(bm25) if bm25[index] > 0],
+         [index for index in _ranking(lexical) if lexical[index] > 0]],
         weights=[semantic_weight, keyword_weight / 2, keyword_weight / 2],
     )
 
@@ -269,17 +271,30 @@ def search(
     use_rerank: bool | None = None,
     semantic_weight: float = DEFAULT_SEMANTIC_WEIGHT,
     keyword_weight: float = DEFAULT_KEYWORD_WEIGHT,
+    include_history: bool = False,
 ) -> dict:
     if not query.strip():
         raise ValueError("Search query cannot be empty.")
     if top_k < 1:
         raise ValueError("top_k must be at least 1.")
-    from app.services.vector_store import search_similar_chunks
+    from app.services.vector_store import (
+        INDEX_WRITE_LOCK, MAX_CANDIDATES, search_lexical_chunks, search_similar_chunks,
+    )
 
-    candidates = max(candidate_count or max(top_k * 8, 40), top_k)
-    dense = search_similar_chunks(query=query, top_k=candidates)
+    candidates = min(MAX_CANDIDATES, max(candidate_count or max(top_k * 8, 40), top_k))
+    options = {"include_history": True} if include_history else {}
+    # Keep both candidate channels on the same upload/delete generation.
+    with INDEX_WRITE_LOCK:
+        dense = search_similar_chunks(query=query, top_k=candidates, **options)
+        lexical = search_lexical_chunks(query=query, top_k=candidates, **options)
+    union = {}
+    for item in dense.get("matches", []) + lexical.get("matches", []):
+        metadata = item.get("metadata") or {}
+        identity = (metadata.get("document_id"), item.get("id"))
+        if identity not in union:
+            union[identity] = item
     matches = fuse_matches(
-        query, dense.get("matches", []), top_k=top_k, use_rerank=use_rerank,
+        query, list(union.values()), top_k=top_k, use_rerank=use_rerank,
         semantic_weight=semantic_weight, keyword_weight=keyword_weight,
     )
     return {
@@ -287,7 +302,10 @@ def search(
         "retrieval_method": "hybrid_rrf",
         "semantic_weight": semantic_weight,
         "keyword_weight": keyword_weight,
-        "candidate_count": len(dense.get("matches", [])),
+        "candidate_count": len(union),
+        "dense_candidate_count": len(dense.get("matches", [])),
+        "lexical_candidate_count": len(lexical.get("matches", [])),
+        "include_history": include_history,
         "unique_candidate_count": len({item.get("text", "") for item in matches}),
         "matches": matches,
     }

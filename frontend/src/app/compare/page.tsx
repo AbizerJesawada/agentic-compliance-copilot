@@ -9,7 +9,7 @@ import {
   RefreshCw,
   Scale,
 } from "lucide-react";
-import { API_BASE_URL, apiFetch, compareDocuments, type Conflict } from "@/lib/api";
+import { API_BASE_URL, apiFetch, compareDocuments } from "@/lib/api";
 import { ToastContainer, useToasts } from "@/components/Toast";
 
 
@@ -23,11 +23,8 @@ export default function ComparePage() {
   const [documents, setDocuments] = useState<Document[]>([]);
   const [documentAId, setDocumentAId] = useState("");
   const [documentBId, setDocumentBId] = useState("");
-  const [conflicts, setConflicts] = useState<Conflict[]>([]);
-  const [comparisonMeta, setComparisonMeta] = useState<{
-    document_a: string;
-    document_b: string;
-  } | null>(null);
+  const [comparisonMeta, setComparisonMeta] = useState<Awaited<ReturnType<typeof compareDocuments>> | null>(null);
+  const conflicts = comparisonMeta?.conflicts ?? [];
   const [isLoading, setIsLoading] = useState(true);
   const [isComparing, setIsComparing] = useState(false);
   const [error, setError] = useState("");
@@ -71,17 +68,11 @@ export default function ComparePage() {
     }
 
     setIsComparing(true);
+    setComparisonMeta(null);
     setError("");
     try {
       const result = await compareDocuments(documentAId, documentBId);
-      setConflicts(result.conflicts ?? []);
-      setComparisonMeta({
-        document_a: result.document_a,
-        document_b: result.document_b,
-      });
-      if ((result.conflicts ?? []).length === 0) {
-        pushToast("No conflicting requirements found.");
-      }
+      setComparisonMeta(result);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Comparison failed."
@@ -203,14 +194,19 @@ export default function ComparePage() {
                   </span>
                 </h2>
                 <span className="rounded bg-rose-950 px-2 py-1 text-xs text-rose-300">
-                  {conflicts.length} conflict{conflicts.length === 1 ? "" : "s"}
+                  {conflicts.length} verified conflict{conflicts.length === 1 ? "" : "s"}
                 </span>
               </div>
 
-              {conflicts.length === 0 && (
-                <p className="mt-4 text-sm text-zinc-400">
-                  No conflicting requirements were found between these documents.
-                </p>
+              {comparisonMeta.assessment_status === "insufficient_evidence" ? (
+                <p className="mt-4 text-sm text-amber-300">Comparison not performed: one or both documents have no extracted text.</p>
+              ) : comparisonMeta.assessment_status === "rejected_evidence" ? (
+                <p className="mt-4 text-sm text-amber-300">None of the proposed conflicts passed evidence verification. Review the original documents.</p>
+              ) : conflicts.length === 0 && comparisonMeta.assessment_status === "completed" ? (
+                <p className="mt-4 text-sm text-zinc-400">Comparison completed. The model identified no conflicting requirements.</p>
+              ) : null}
+              {comparisonMeta.rejected_count > 0 && (
+                <p className="mt-2 text-xs text-zinc-400">Candidates excluded during verification: {comparisonMeta.rejected_count}</p>
               )}
 
               <div className="mt-4 space-y-4">

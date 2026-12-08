@@ -23,6 +23,8 @@ SCHEMA_VERSION = 2
 
 @contextmanager
 def transaction():
+    if (DATABASE_PATH.parent / ".restore-access-pending").exists():
+        raise RuntimeError("Restored workspace access reset is incomplete; keep writers stopped and run the operator access reset.")
     DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(DATABASE_PATH, timeout=15)
     try:

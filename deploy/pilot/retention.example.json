@@ -1,0 +1,13 @@
+{
+  "synthetic_only": true,
+  "max_actions": 500,
+  "rate_limit_retention_days": 1,
+  "auditor_room_grace_days": null,
+  "conversation_retention_days": null,
+  "feedback_retention_days": null,
+  "completed_job_retention_days": null,
+  "legal_holds": {
+    "owners": [],
+    "record_ids": []
+  }
+}

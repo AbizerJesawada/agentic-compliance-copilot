@@ -4,16 +4,16 @@ from time import perf_counter
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from app.api.access import current_user
+from app.api.access import current_user, limit_workflow
 from app.services.rag_evaluator import evaluate_rag_answer, list_evaluation_reports, save_evaluation_report
 from app.services.rag_graph import run_rag_graph
 
 
 router = APIRouter(prefix="/documents", tags=["Evaluation"], dependencies=[Depends(current_user)])
-EVALUATION_CASES_PATH = Path("../sample-data/rag_evaluation_cases.json")
+EVALUATION_CASES_PATH = Path(__file__).resolve().parents[3] / "sample-data" / "rag_evaluation_cases.json"
 
 
-@router.post("/evaluate-rag")
+@router.post("/evaluate-rag", dependencies=[Depends(limit_workflow("evaluation", 5))])
 def evaluate_rag_system():
     if not EVALUATION_CASES_PATH.exists():
         raise HTTPException(

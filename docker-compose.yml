@@ -8,6 +8,7 @@ services:
     ports:
       - "127.0.0.1:${COMPLIANCE_API_PORT:-8000}:8000"
     environment:
+      COMPLIANCE_DATA_DIR: /workspace/data
       COMPLIANCE_CORS_ORIGINS: ${COMPLIANCE_CORS_ORIGINS:-http://localhost:${COMPLIANCE_WEB_PORT:-3000},http://127.0.0.1:${COMPLIANCE_WEB_PORT:-3000}}
     volumes:
       - workspace_data:/workspace/data
@@ -21,6 +22,24 @@ services:
       context: .
       dockerfile: backend/Dockerfile
     command: ["python", "-m", "app.monitor_worker"]
+    env_file:
+      - ${COMPLIANCE_BACKEND_ENV_FILE:-backend/.env}
+    environment:
+      COMPLIANCE_DATA_DIR: /workspace/data
+      COMPLIANCE_CORS_ORIGINS: ${COMPLIANCE_CORS_ORIGINS:-http://localhost:${COMPLIANCE_WEB_PORT:-3000},http://127.0.0.1:${COMPLIANCE_WEB_PORT:-3000}}
+    restart: unless-stopped
+    volumes:
+      - workspace_data:/workspace/data
+  document-worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["python", "-m", "app.document_worker"]
+    env_file:
+      - ${COMPLIANCE_BACKEND_ENV_FILE:-backend/.env}
+    environment:
+      COMPLIANCE_DATA_DIR: /workspace/data
+      COMPLIANCE_CORS_ORIGINS: ${COMPLIANCE_CORS_ORIGINS:-http://localhost:${COMPLIANCE_WEB_PORT:-3000},http://127.0.0.1:${COMPLIANCE_WEB_PORT:-3000}}
     restart: unless-stopped
     volumes:
       - workspace_data:/workspace/data

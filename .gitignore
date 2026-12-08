@@ -35,6 +35,17 @@ audit_data/
 document_registry/
 risk_reports/
 backend/.bench-data/
+backend/.test-*/
+backend/.root-test-*/
+backend/.browser-tests/
+.playwright-browsers/
+.docker-smoke*/
+.pilot-state-*/
+*.cbackup
+*.key
+.retrieval-test-data/
+frontend/test-results/
+frontend/playwright-report/
 # Downloaded datasets and throwaway benchmark inputs
 backend/evaluation_reports/*.zip
 backend/users.json

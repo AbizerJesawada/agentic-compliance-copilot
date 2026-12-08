@@ -25,6 +25,8 @@ def hybrid_search(
     top_k: int = 5,
     semantic_weight: float = DEFAULT_SEMANTIC_WEIGHT,
     keyword_weight: float = DEFAULT_KEYWORD_WEIGHT,
+    *,
+    include_history: bool = False,
 ) -> dict:
     """Dense + BM25 + IDF-weighted lexical retrieval fused with weighted RRF.
 
@@ -45,6 +47,7 @@ def hybrid_search(
         top_k=top_k,
         semantic_weight=semantic_weight,
         keyword_weight=keyword_weight,
+        **({"include_history": True} if include_history else {}),
     )
     result["retrieval_method"] = "hybrid"
     return result

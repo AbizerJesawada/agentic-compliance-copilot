@@ -1,4 +1,4 @@
-﻿"""Policy-driven evidence agent with explicit state and budgeted termination.
+"""Policy-driven evidence agent with explicit state and budgeted termination.
 
 The loop is deliberately inspectable. Each step records the tool, arguments,
 observation, decision rationale, and the resulting evidence metrics. The policy
@@ -112,11 +112,11 @@ class EvidenceAgent:
         # Verify whenever the evidence set grew. A second verification is what
         # lets an exception found by a later search overturn an earlier answer.
         if len(state.evidence) > state.verified_evidence_count:
-            passages = state.evidence[-6:]
+            passage = state.evidence[state.verified_evidence_count]
             return ToolCall("verify", {
                 "claim": state.goal,
-                "passage": "\n".join(row.get("text", "") for row in passages),
-            }), "verify evidence including new passages"
+                "passage": passage.get("text", ""),
+            }), "verify next individual evidence passage"
 
         source_count = len({source for source in state.sources() if source})
 
@@ -162,6 +162,8 @@ class EvidenceAgent:
             "support": round(support, 4),
             "contradiction": round(contradiction, 4),
             "score": score,
+            "score_kind": "heuristic_not_probability",
+            "verified_passages": state.verified_evidence_count,
             "contradiction_provenance": provenance["contradiction"],
             "support_provenance": provenance["support"],
             "primary_contradiction": provenance["primary_contradiction"],
@@ -177,23 +179,21 @@ class EvidenceAgent:
         rule and are not treated as evidence that the rule was followed.
         """
         contradicting, supporting = [], []
+        source_types = {}
         for row in state.evidence:
             text = row.get("text", "")
-            source = str((row.get("metadata") or {}).get("source_path", "")).lower()
+            metadata = row.get("metadata") or {}
+            source = str(metadata.get("source_path", ""))
+            # File names are attacker-controlled labels, not evidence authority.
+            source_types[source] = metadata.get("source_type", "unclassified") if metadata.get("provenance_verified") else "unclassified"
             if lexical_contradiction(state.goal, text) >= 0.6:
                 contradicting.append(source)
                 continue
             if lexical_support(state.goal, text) >= 0.5:
                 supporting.append(source)
-        primary = [source for source in contradicting if any(cue in source for cue in PRIMARY_SOURCE)]
-        summary_support = [
-            source for source in supporting
-            if any(cue in source for cue in SUMMARY_SOURCE)
-        ]
-        rule_support = [
-            source for source in supporting
-            if any(cue in source for cue in RULE_SOURCE)
-        ]
+        primary = [source for source in contradicting if source_types[source] == "primary_record"]
+        summary_support = [source for source in supporting if source_types[source] == "summary"]
+        rule_support = [source for source in supporting if source_types[source] == "policy"]
         factual_support = [
             source for source in supporting
             if source not in rule_support
@@ -244,18 +244,30 @@ class EvidenceAgent:
                 state.termination = reason
                 break
             state.step += 1
-            result = self.tools.call(call.tool, call.arguments)
+            remaining = max(0.0, state.budget_seconds - (perf_counter() - started))
+            result = self.tools.call(call.tool, call.arguments, timeout_seconds=min(10.0, remaining))
             observation = self.observe(state, call, result)
             state.observations.append(observation)
             self.apply(state, call, result)
             if not result["ok"]:
                 state.corrections += 1
+            if result.get("timed_out"):
+                state.termination = "tool_deadline_exceeded"
+                break
 
         if state.termination is None:
             state.termination = "max_steps_reached"
         state.elapsed_ms = round((perf_counter() - started) * 1000, 2)
         metrics = self.sufficiency(state)
         verdict = self.verdict(state, metrics)
+        if verdict == "supported" and (
+            state.verified_evidence_count < len(state.evidence)
+            or not state.verifications
+            or any(row.get("method") != "nli" for row in state.verifications)
+        ):
+            # Lexical topical overlap is not semantic proof. Our held-out
+            # classifier evaluation does not justify an affirmative verdict.
+            verdict = "needs_review"
         if verdict in {"needs_review", "insufficient_evidence", "contradicted"}:
             state.requires_review = True
         return {
@@ -336,7 +348,7 @@ class EvidenceAgent:
                 state.evidence.append(match)
         elif call.tool == "verify":
             state.verifications.append(data)
-            state.verified_evidence_count = len(state.evidence)
+            state.verified_evidence_count = min(len(state.evidence), state.verified_evidence_count + 1)
             if data.get("contradiction", 0) >= 0.6:
                 state.contradictions.append({
                     "claim": call.arguments.get("claim"),
@@ -349,10 +361,10 @@ def single_shot(goal: str, *, top_k: int = 6, tools: ToolRegistry | None = None)
     """Baseline: one search plus one verification. Used for honest comparison."""
     tools = tools or ToolRegistry()
     started = perf_counter()
-    search = tools.call("search", {"query": goal, "top_k": top_k})
+    search = tools.call("search", {"query": goal, "top_k": top_k}, timeout_seconds=10.0)
     matches = search.get("data", {}).get("matches", []) if search["ok"] else []
     passages = "\n".join(row.get("text", "") for row in matches[:3])
-    verify = tools.call("verify", {"claim": goal, "passage": passages}) if matches else {
+    verify = tools.call("verify", {"claim": goal, "passage": passages}, timeout_seconds=10.0) if matches else {
         "ok": False, "error": "no evidence",
     }
     data = verify.get("data", {})
@@ -360,13 +372,17 @@ def single_shot(goal: str, *, top_k: int = 6, tools: ToolRegistry | None = None)
     support = float(data.get("support", 0.0))
     contradiction = float(data.get("contradiction", 0.0))
     score = round(0.5 * coverage_now + 0.5 * support, 4)
+    affirmative = score >= SUFFICIENT and coverage_now >= 0.65 and support >= 0.5
+    verdict = (
+        "contradicted" if contradiction >= 0.6 and support < 0.6
+        else "needs_review" if contradiction >= 0.6
+        else "supported" if affirmative and data.get("method") == "nli"
+        else "needs_review" if affirmative
+        else "insufficient_evidence"
+    )
     return {
-        "verdict": (
-            "contradicted" if contradiction >= 0.6 and support < 0.6
-            else "needs_review" if contradiction >= 0.6
-            else "supported" if score >= SUFFICIENT and coverage_now >= 0.65
-            else "insufficient_evidence"
-        ),
+        "verdict": verdict,
+        "requires_review": verdict != "supported",
         "sufficiency": {
             "coverage": round(coverage_now, 4),
             "source_diversity": round(min(1.0, len({str((row.get("metadata") or {}).get("source_path", "")) for row in matches}) / 2), 4),

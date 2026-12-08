@@ -1,7 +1,11 @@
 "use client";
 
+import Link from "next/link";
+import { useRequestController } from "@/lib/use-request-controller";
+import { useSessionUser } from "@/lib/use-session";
+
 import { useEffect, useState, type FormEvent } from "react";
-import { API_BASE_URL, downloadExport, getStoredUser, request } from "@/lib/api";
+import { API_BASE_URL, downloadExport, request } from "@/lib/api";
 
 const endpoint = "/evidence-investigations";
 const field = "w-full rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm";
@@ -70,6 +74,8 @@ function post(body: object): RequestInit {
 }
 
 export default function InvestigationsPage() {
+  const user = useSessionUser();
+  const task = useRequestController();
   const [documents, setDocuments] = useState<Document[]>([]);
   const [history, setHistory] = useState<Summary[]>([]);
   const [report, setReport] = useState<Investigation | null>(null);
@@ -84,8 +90,9 @@ export default function InvestigationsPage() {
   const [verifyPolar, setVerifyPolar] = useState(false);
   const [decision, setDecision] = useState("more_evidence_needed");
   const [note, setNote] = useState("");
-  const [canReview, setCanReview] = useState(false);
+  const canReview = ["reviewer", "admin"].includes(user?.role ?? "");
   const [busy, setBusy] = useState(true);
+  const [initialLoading, setInitialLoading] = useState(true);
   const [error, setError] = useState("");
   const selectedCount = Object.keys(sources).length;
   const analysis = report?.analysis;
@@ -108,11 +115,10 @@ export default function InvestigationsPage() {
         if (followUp) setClaim(linked.claim);
         else setReport(linked);
       }
-      setCanReview(["reviewer", "admin"].includes(getStoredUser()?.role ?? ""));
     }).catch((failure: Error) => {
       if (!controller.signal.aborted) setError(failure.message);
     }).finally(() => {
-      if (!controller.signal.aborted) setBusy(false);
+      if (!controller.signal.aborted) { setBusy(false); setInitialLoading(false); }
     });
     return () => controller.abort();
   }, []);
@@ -127,10 +133,12 @@ export default function InvestigationsPage() {
   }
 
   async function loadReport(path: string, options?: RequestInit) {
+    const signal = task.start();
     setBusy(true);
     setError("");
     try {
-      const result = await request<Investigation>(path, options);
+      const result = await request<Investigation>(path, { ...options, signal });
+      if (signal.aborted) return;
       setReport(result);
       setNote("");
       setDecision("more_evidence_needed");
@@ -139,9 +147,10 @@ export default function InvestigationsPage() {
         setHistory((items) => items.map((item) => item.id === result.id ? result : item));
       }
     } catch (failure) {
+      if (signal.aborted) return;
       setError(failure instanceof Error ? failure.message : "The investigation request failed.");
     } finally {
-      setBusy(false);
+      if (!signal.aborted) setBusy(false);
     }
   }
 
@@ -160,8 +169,11 @@ export default function InvestigationsPage() {
     <main className="mx-auto w-full max-w-7xl space-y-5 p-4 sm:p-8">
       <header>
         <h1 className="text-3xl font-semibold">Evidence investigations</h1>
-        <p className={muted}>Test a claim against selected documents for a specific review period.</p>
+        <p className={muted}>Test a claim against selected documents for a specific review period. These reports support reviewer decisions and control monitoring.</p>
+        <p className={muted}>For exploratory, corpus-wide tool-driven research instead, use the <Link className="text-teal-300 underline" href="/agent">Evidence agent</Link>.</p>
       </header>
+      {busy && <p role="status" className={muted}>Loading investigation…</p>}
+      {busy && !initialLoading && <button type="button" className={action} onClick={() => { task.cancel(); setBusy(false); }}>Cancel waiting</button>}
       {error && <p role="alert" className="rounded-md border border-rose-800 p-3 text-rose-200">{error}</p>}
       <div className="grid gap-5 lg:grid-cols-[minmax(270px,1fr)_minmax(0,2fr)]">
         <div className="space-y-5">

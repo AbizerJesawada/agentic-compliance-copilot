@@ -1,5 +1,17 @@
 import csv
 from io import StringIO
+from xml.sax.saxutils import escape
+
+
+def _risk_export_fields(report: dict) -> tuple:
+    # Older saved reports may contain a spurious zero/low for empty retrieval.
+    if report.get("retrieved_chunk_count") == 0:
+        return "insufficient_evidence", None, None, "No passages retrieved; risk not assessed."
+    return (
+        report.get("assessment_status") or ("provider_error" if report.get("llm_error") else "not_recorded"),
+        report.get("risk_level"), report.get("risk_score"),
+        report.get("assessment_message") or report.get("llm_error") or report.get("risk_summary", ""),
+    )
 
 
 def risk_report_to_csv(risk_reports: list[dict]) -> tuple[str, str]:
@@ -9,6 +21,7 @@ def risk_report_to_csv(risk_reports: list[dict]) -> tuple[str, str]:
     writer.writerow(
         [
             "Query",
+            "Assessment Status",
             "Risk Level",
             "Risk Score",
             "Signals Found",
@@ -19,13 +32,15 @@ def risk_report_to_csv(risk_reports: list[dict]) -> tuple[str, str]:
     )
 
     for report_data in risk_reports:
+        status, level, score, message = _risk_export_fields(report_data)
         writer.writerow(
             [
                 report_data.get("query", ""),
-                report_data.get("risk_level", ""),
-                report_data.get("risk_score", ""),
+                status,
+                level,
+                score,
                 "; ".join(report_data.get("signals_found", [])),
-                report_data.get("risk_summary", ""),
+                message,
                 "; ".join(report_data.get("recommendations", [])),
                 report_data.get("analyzed_at", ""),
             ]
@@ -99,18 +114,20 @@ def risk_report_to_pdf(risk_reports: list[dict]) -> tuple[bytes, str]:
     ]
 
     for report_data in risk_reports:
+        status, level, score, message = _risk_export_fields(report_data)
+        story.append(Paragraph(f"Assessment Status: {status}", body_style))
         story.append(
             Paragraph(f"Query: {report_data.get('query', '')}", body_style)
         )
         story.append(
             Paragraph(
-                f"Risk Level: {report_data.get('risk_level', '')}",
+                f"Risk Level: {level or 'Not assessed'}",
                 body_style,
             )
         )
         story.append(
             Paragraph(
-                f"Risk Score: {report_data.get('risk_score', '')}",
+                f"Risk Score: {score if score is not None else 'Not assessed'}",
                 body_style,
             )
         )
@@ -145,12 +162,10 @@ def risk_report_to_pdf(risk_reports: list[dict]) -> tuple[bytes, str]:
             for recommendation in recommendations:
                 story.append(Paragraph(f"- {recommendation}", body_style))
 
-        summary = report_data.get("risk_summary")
-
-        if summary:
+        if message:
             story.append(Spacer(1, 0.2 * inch))
             story.append(Paragraph("Summary", heading_style))
-            story.append(Paragraph(summary, body_style))
+            story.append(Paragraph(escape(message), body_style))
 
         story.append(Spacer(1, 0.3 * inch))
 

@@ -1,8 +1,13 @@
+import json
 from pathlib import Path
 from typing import Annotated
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi.responses import JSONResponse
+from types import SimpleNamespace
+from app.core.workspace_store import transaction
+from app.services import document_jobs
 from pydantic import BaseModel, Field
 from app.core.config import settings
 from app.api.access import CurrentUser, current_user, limit_workflow, require_reviewer
@@ -23,6 +28,7 @@ from app.services.document_pipeline import (
     get_extraction_warning,
     get_original_file_extension,
     write_chunks,
+    write_text_atomically,
 )
 from app.services.vector_store import (
     INDEX_WRITE_LOCK, index_chunks_file, remove_document_chunks, search_similar_chunks,
@@ -58,14 +64,14 @@ ALLOWED_EXTENSIONS = {".pdf", ".docx", ".txt", ".csv"}
 MAX_UPLOAD_BYTES = settings.max_upload_bytes
 
 class ChunkRequest(BaseModel):
-    extracted_text_path: str
-    chunk_size: int = 1000
-    chunk_overlap: int = 200
-    chunking_method: str = "auto"
+    extracted_text_path: str = Field(max_length=2000)
+    chunk_size: int = Field(default=1000, ge=32, le=20000)
+    chunk_overlap: int = Field(default=200, ge=0, le=10000)
+    chunking_method: str = Field(default="auto", max_length=40)
 
 
 class IndexRequest(BaseModel):
-    chunks_path: str
+    chunks_path: str = Field(max_length=2000)
 
 
 class RetrievalRequest(BaseModel):
@@ -73,11 +79,12 @@ class RetrievalRequest(BaseModel):
 
 
 class SearchRequest(RetrievalRequest):
-    query: str
+    query: str = Field(min_length=1, max_length=8000)
+    include_history: bool = False
 
 
 class AskRequest(RetrievalRequest):
-    question: str
+    question: str = Field(min_length=1, max_length=8000)
 
 
 class RiskAnalysisRequest(SearchRequest):
@@ -99,8 +106,8 @@ class CompareRequest(BaseModel):
     document_b_id: str
 
 class GapAnalysisRequest(BaseModel):
-    contract_text: str
-    checklist: str
+    contract_text: str = Field(min_length=1, max_length=60000)
+    checklist: str = Field(min_length=1, max_length=20000)
 
 def require_data_path(value: str, directory: Path) -> Path:
     path = Path(value)
@@ -112,7 +119,7 @@ def require_data_path(value: str, directory: Path) -> Path:
 
 
 @router.post("/upload", dependencies=[Depends(limit_workflow("upload", 30))])
-def upload_document(user: CurrentUser, file: UploadFile = File(...)):
+def upload_document(user: CurrentUser, file: UploadFile = File(...), defer_processing: bool = False):
     file_extension = Path(file.filename or "").suffix.lower()
 
     if file_extension not in ALLOWED_EXTENSIONS:
@@ -121,9 +128,9 @@ def upload_document(user: CurrentUser, file: UploadFile = File(...)):
             detail="Unsupported file type. Allowed types: PDF, DOCX, TXT, CSV.",
         )
 
-    UPLOAD_DIR.mkdir(exist_ok=True)
-    EXTRACTED_TEXT_DIR.mkdir(exist_ok=True)
-    CHUNKS_DIR.mkdir(exist_ok=True)
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    EXTRACTED_TEXT_DIR.mkdir(parents=True, exist_ok=True)
+    CHUNKS_DIR.mkdir(parents=True, exist_ok=True)
 
     safe_filename = f"{uuid4()}{file_extension}"
     file_path = UPLOAD_DIR / safe_filename
@@ -132,7 +139,60 @@ def upload_document(user: CurrentUser, file: UploadFile = File(...)):
     if len(file_content) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="Upload exceeds 10 MiB.")
     file_path.write_bytes(file_content)
+    try:
+        job = document_jobs.create_job(user["username"], "upload", {
+            "original_filename": file.filename, "saved_filename": safe_filename,
+            "content_type": file.content_type, "file_path": str(file_path),
+            "extracted_text_path": str(EXTRACTED_TEXT_DIR / f"{file_path.stem}.txt"),
+            "chunks_dir": str(CHUNKS_DIR), "size_bytes": len(file_content),
+        })
+    except Exception:
+        file_path.unlink(missing_ok=True)
+        raise
+    if defer_processing:
+        return JSONResponse(status_code=202, content={"job": document_jobs.public_job(job)})
+    return execute_document_job(job["id"])
 
+
+def execute_document_job(job_id: str, *, retry_failed: bool = False) -> dict:
+    try:
+        with document_jobs.operation_lock(job_id):
+            return _execute_document_job(job_id, retry_failed=retry_failed)
+    except document_jobs.DocumentJobBusy as error:
+        raise HTTPException(409, "This document operation is already running.") from error
+
+
+def _execute_document_job(job_id: str, *, retry_failed: bool = False) -> dict:
+    job = document_jobs.claim_job(job_id, retry_failed=retry_failed)
+    if job is None:
+        existing = document_jobs.get_job(job_id)
+        if existing and existing["status"] == "completed":
+            return existing["result"]
+        raise HTTPException(409, "This document operation is already running or needs an explicit retry.")
+    try:
+        if job["kind"] == "delete":
+            result = complete_document_deletion(job)
+        else:
+            result = process_uploaded_job(job)
+        result["job_id"] = job_id
+        if result.get("index_error"):
+            document_jobs.fail_job(job_id, result["index_error"], expected_attempt=job["attempts"])
+        else:
+            document_jobs.finish_job(job_id, result, expected_attempt=job["attempts"])
+        return result
+    except Exception as failure:
+        document_jobs.fail_job(job_id, "Document processing failed. Review the source and retry the operation.", expected_attempt=job["attempts"])
+        raise
+
+
+def process_uploaded_job(job: dict) -> dict:
+    payload = job["payload"]
+    file = SimpleNamespace(filename=payload["original_filename"], content_type=payload["content_type"])
+    file_path = Path(payload["file_path"])
+    safe_filename = payload["saved_filename"]
+    file_extension = file_path.suffix.lower()
+    user = {"username": job["owner"]}
+    document_jobs.checkpoint(job["id"], "extracting", expected_attempt=job["attempts"])
     try:
         extracted_text = extract_text_from_file(file_path)
 
@@ -143,18 +203,17 @@ def upload_document(user: CurrentUser, file: UploadFile = File(...)):
                 extracted_text = ocr_text
 
     except Exception as error:
-        file_path.unlink(missing_ok=True)
+        # Keep the original for an owner-scoped retry; never lose evidence on
+        # a parser/OCR outage. Failed jobs are visible via the operation API.
         raise HTTPException(
             status_code=422,
             detail="Could not extract text from the uploaded document.",
         ) from error
 
     extracted_text_filename = f"{file_path.stem}.txt"
-    extracted_text_path = EXTRACTED_TEXT_DIR / extracted_text_filename
-    extracted_text_path.write_text(
-        extracted_text,
-        encoding="utf-8",
-    )
+    extracted_text_path = Path(payload["extracted_text_path"])
+    extracted_text_path.parent.mkdir(parents=True, exist_ok=True)
+    write_text_atomically(extracted_text_path, extracted_text)
 
     extraction_warning = get_extraction_warning(extracted_text)
 
@@ -170,12 +229,15 @@ def upload_document(user: CurrentUser, file: UploadFile = File(...)):
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 
+    document_jobs.checkpoint(job["id"], "chunking", expected_attempt=job["attempts"])
     chunk_records = build_chunk_records(chunks, extracted_text_path, chunking_method)
 
     chunks_filename = f"{extracted_text_path.stem}_{chunking_method}.json"
-    chunks_path = CHUNKS_DIR / chunks_filename
+    chunks_path = Path(payload["chunks_dir"]) / chunks_filename
+    chunks_path.parent.mkdir(parents=True, exist_ok=True)
     write_chunks(chunks_path, chunk_records)
 
+    document_jobs.checkpoint(job["id"], "indexing", expected_attempt=job["attempts"])
     with INDEX_WRITE_LOCK:
         try:
             index_result = index_chunks_file(chunks_path)
@@ -190,11 +252,13 @@ def upload_document(user: CurrentUser, file: UploadFile = File(...)):
             saved_filename=safe_filename,
             file_path=file_path,
             extracted_text_path=extracted_text_path,
-            chunks_path=chunks_path if index_result else None,
-            size_bytes=len(file_content),
+            chunks_path=chunks_path if index_result and index_result.get("indexed_count") else None,
+            size_bytes=payload["size_bytes"],
             character_count=len(extracted_text),
             owner=user["username"],
         )
+        if document_record["status"] == "uploaded" and index_result and index_result.get("indexed_count"):
+            record_index_recovery(document_record["id"], chunks_path, user["username"], index_result["indexed_count"])
 
     log_action(
         action="document.uploaded",
@@ -216,7 +280,7 @@ def upload_document(user: CurrentUser, file: UploadFile = File(...)):
         "original_filename": file.filename,
         "saved_filename": safe_filename,
         "content_type": file.content_type,
-        "size_bytes": len(file_content),
+        "size_bytes": payload["size_bytes"],
         "path": str(file_path),
         "extracted_text_path": str(extracted_text_path),
         "character_count": len(extracted_text),
@@ -245,8 +309,7 @@ def get_all_documents():
 
 @router.delete("/{document_id}")
 def delete_uploaded_document(document_id: str, user: CurrentUser):
-    with INDEX_WRITE_LOCK:
-        return delete_document_and_indexes(document_id, user)
+    return delete_document_and_indexes(document_id, user)
 
 
 def delete_document_and_indexes(document_id: str, user: dict):
@@ -265,36 +328,82 @@ def delete_document_and_indexes(document_id: str, user: dict):
     if document.get("chunks_path"):
         chunk_files.add(Path(document["chunks_path"]))
 
-    remove_document_chunks(source, chunk_files)
-    invalidate_document_index(source)
-    for path in chunk_files | {source, Path(document["file_path"])}:
-        path.unlink(missing_ok=True)
-
-    deleted = delete_document(document_id)
-
-    if not deleted:
-        raise HTTPException(
-            status_code=500,
-            detail="Could not delete document record.",
-        )
-
-    log_action(
-        action="document.deleted",
-        username=user["username"],
-        details={
-            "filename": document.get("original_filename"),
-        },
-    )
-
-    return {
-        "message": "Document deleted successfully.",
-        "document_id": document_id,
-    }
+    job = document_jobs.create_job(user["username"], "delete", {
+        "document_id": document_id, "source": str(source),
+        "chunk_files": [str(path) for path in chunk_files],
+        "file_path": document["file_path"], "original_filename": document.get("original_filename"),
+        "allowed_roots": [str(path.resolve()) for path in (UPLOAD_DIR, EXTRACTED_TEXT_DIR, CHUNKS_DIR)],
+    })
+    return execute_document_job(job["id"])
 
 
-@router.post("/chunk")
-def chunk_document(request: ChunkRequest):
+def complete_document_deletion(job: dict) -> dict:
+    payload = job["payload"]
+    document_id = payload["document_id"]
+    source = Path(payload["source"])
+    chunk_files = {Path(path) for path in payload["chunk_files"]}
+    paths = chunk_files | {source, Path(payload["file_path"])}
+    roots = [Path(root).resolve() for root in payload["allowed_roots"]]
+    if any(not any(path.resolve().is_relative_to(root) for root in roots) for path in paths):
+        raise HTTPException(409, "Stored document paths require administrator reconciliation.")
     with INDEX_WRITE_LOCK:
+        # Exclude the source before removing any bytes. On partial failure the
+        # tombstone survives and a journal retry completes cleanup.
+        with transaction() as db:
+            db.execute("UPDATE documents SET status='deleting' WHERE id=?", (document_id,))
+        document_jobs.checkpoint(job["id"], "removing_indexes", expected_attempt=job["attempts"])
+        remove_document_chunks(source, chunk_files)
+        invalidate_document_index(source)
+        document_jobs.checkpoint(job["id"], "removing_files", expected_attempt=job["attempts"])
+        for path in paths:
+            path.unlink(missing_ok=True)
+        delete_document(document_id)  # Idempotent when a crash followed deletion.
+    log_action(action="document.deleted", username=job["owner"], details={
+        "document_id": document_id, "filename": payload.get("original_filename"), "job_id": job["id"],
+    })
+    return {"message": "Document deleted successfully.", "document_id": document_id}
+
+
+def visible_document_job(job_id: str, user: dict) -> dict:
+    job = document_jobs.get_job(job_id)
+    if not job or (job["owner"] != user["username"] and user["role"] != "admin"):
+        raise HTTPException(404, "Document operation not found.")
+    return job
+
+
+@router.get("/jobs")
+def list_document_jobs(user: CurrentUser):
+    return {"jobs": document_jobs.list_jobs(user["username"], admin=user["role"] == "admin")}
+
+
+@router.get("/jobs/{job_id}")
+def get_document_job(job_id: str, user: CurrentUser):
+    return document_jobs.public_job(visible_document_job(job_id, user))
+
+
+@router.post("/jobs/{job_id}/retry", dependencies=[Depends(limit_workflow("document_job_retry", 10))])
+def retry_document_job(job_id: str, user: CurrentUser):
+    job = visible_document_job(job_id, user)
+    return execute_document_job(job_id, retry_failed=True)
+
+
+def authorize_source_mutation(source: Path, user: dict) -> dict:
+    document = next((record for record in list_documents()
+                     if Path(record["extracted_text_path"]).resolve() == source.resolve()), None)
+    if not document:
+        raise HTTPException(404, "Registered document not found.")
+    if user["role"] != "admin" and document.get("owner") != user["username"]:
+        raise HTTPException(403, "Only the owner or an admin may modify this document.")
+    if document.get("superseded_by") or document["status"] not in {"uploaded", "indexed"}:
+        raise HTTPException(409, "Only the current document version can be modified.")
+    return document
+
+
+@router.post("/chunk", dependencies=[Depends(limit_workflow("chunk", 20))])
+def chunk_document(request: ChunkRequest, user: CurrentUser):
+    with INDEX_WRITE_LOCK:
+        source = require_data_path(request.extracted_text_path, EXTRACTED_TEXT_DIR)
+        authorize_source_mutation(source, user)
         return chunk_extracted_document(request)
 
 
@@ -303,10 +412,14 @@ def chunk_extracted_document(request: ChunkRequest):
 
     CHUNKS_DIR.mkdir(exist_ok=True)
 
-    text = extracted_text_path.read_text(
-        encoding="utf-8",
-        errors="ignore",
-    )
+    # Older CSV extraction artifacts flattened records with pipes. Use the
+    # retained upload for row chunking rather than trying to infer boundaries.
+    csv_source = UPLOAD_DIR / f"{extracted_text_path.stem}.csv"
+    if request.chunking_method in {"auto", "csv_rows"} and csv_source.is_file():
+        text = extract_text_from_file(require_data_path(str(csv_source), UPLOAD_DIR))
+    else:
+        with extracted_text_path.open(encoding="utf-8", errors="ignore", newline="") as source:
+            text = source.read()
 
     selected_chunking_method = request.chunking_method
     strategy = None
@@ -364,16 +477,34 @@ def chunk_extracted_document(request: ChunkRequest):
         "chunks": chunk_previews,
 }
 
-@router.post("/index")
-def index_document_chunks(request: IndexRequest):
-    chunks_path = require_data_path(request.chunks_path, CHUNKS_DIR)
-
-    try:
-        result = index_chunks_file(chunks_path)
-    except FileNotFoundError as error:
-        raise HTTPException(status_code=404, detail=str(error))
-
-    return result
+@router.post("/index", dependencies=[Depends(limit_workflow("index", 20))])
+def index_document_chunks(request: IndexRequest, user: CurrentUser):
+    with INDEX_WRITE_LOCK:
+        chunks_path = require_data_path(request.chunks_path, CHUNKS_DIR)
+        with chunks_path.open("rb") as source:
+            data = source.read(MAX_UPLOAD_BYTES * 4 + 1)
+        if len(data) > MAX_UPLOAD_BYTES * 4:
+            raise HTTPException(413, "The stored chunk file exceeds the indexing limit.")
+        try:
+            records = json.loads(data)
+            if not isinstance(records, list) or not records or len(records) > 20000:
+                raise ValueError("Invalid stored chunk records.")
+            sources = {require_data_path(record["source_path"], EXTRACTED_TEXT_DIR) for record in records}
+            if len(sources) != 1:
+                raise ValueError("A chunk file must belong to one registered document.")
+        except (ValueError, TypeError, KeyError) as error:
+            raise HTTPException(422, "The stored chunk file is invalid.") from error
+        document = authorize_source_mutation(next(iter(sources)), user)
+        # Fail closed while replacing the two non-transactional indexes. If the
+        # write fails, the uploaded state is recoverable but never searchable.
+        with transaction() as db:
+            db.execute("UPDATE documents SET status='uploaded', chunks_path=NULL WHERE id=?", (document["id"],))
+        result = index_chunks_file(chunks_path, document=document)
+        with transaction() as db:
+            db.execute("UPDATE documents SET chunks_path=?, status='indexed' WHERE id=? "
+                       "AND superseded_by IS NULL AND status IN ('uploaded','indexed')",
+                       (str(chunks_path), document["id"]))
+        return result
 
 
 @router.post("/{document_id}/retry-index", dependencies=[Depends(limit_workflow("retry_index", 30))])
@@ -415,14 +546,21 @@ def search_documents(request: SearchRequest):
     return search_similar_chunks(
         query=request.query,
         top_k=request.top_k,
+        **({"include_history": True} if request.include_history else {}),
     )
 
-@router.post("/llamaindex/index")
-def index_chunks_with_llamaindex_endpoint(request: IndexRequest):
+@router.post("/llamaindex/index", dependencies=[Depends(limit_workflow("llamaindex", 10))])
+def index_chunks_with_llamaindex_endpoint(request: IndexRequest, user: CurrentUser):
     chunks_path = require_data_path(request.chunks_path, CHUNKS_DIR)
+    # This optional comparison index is mutable workspace state; keep it
+    # reviewer-only rather than allowing arbitrary analysts to replace it.
+    if user["role"] not in {"reviewer", "admin"}:
+        raise HTTPException(403, "Reviewer access is required for the comparison index.")
 
     try:
         return index_chunks_with_llamaindex(chunks_path)
+    except ValueError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
     except FileNotFoundError as error:
         raise HTTPException(
             status_code=404,
@@ -496,6 +634,7 @@ def search_documents_hybrid(request: SearchRequest):
         return hybrid_search(
             query=request.query,
             top_k=request.top_k,
+            **({"include_history": True} if request.include_history else {}),
         )
     except ValueError as error:
         raise HTTPException(
@@ -503,7 +642,7 @@ def search_documents_hybrid(request: SearchRequest):
             detail=str(error),
         )
 
-@router.post("/ask")
+@router.post("/ask", dependencies=[Depends(limit_workflow("ask", 30))])
 def ask_document_question(request: AskRequest):
     if not request.question.strip():
         raise HTTPException(
@@ -517,7 +656,7 @@ def ask_document_question(request: AskRequest):
     )
 
 
-@router.post("/analyze-risk")
+@router.post("/analyze-risk", dependencies=[Depends(limit_workflow("risk", 20))])
 def analyze_document_risk(request: RiskAnalysisRequest, user: CurrentUser):
     if not request.query.strip():
         raise HTTPException(
@@ -535,7 +674,7 @@ def analyze_document_risk(request: RiskAnalysisRequest, user: CurrentUser):
     return result
 
 
-@router.post("/discover-controls")
+@router.post("/discover-controls", dependencies=[Depends(limit_workflow("discovery", 20))])
 def discover_document_controls(request: ControlDiscoveryRequest):
     if not request.query.strip():
         raise HTTPException(
@@ -613,7 +752,7 @@ def get_document_content(document_id: str, preview_chars: int = 0):
     }
 
 
-@router.post("/compare")
+@router.post("/compare", dependencies=[Depends(limit_workflow("compare", 20))])
 def compare_two_documents(request: CompareRequest, user: CurrentUser):
     document_a = get_document(request.document_a_id)
     document_b = get_document(request.document_b_id)
@@ -637,7 +776,7 @@ def compare_two_documents(request: CompareRequest, user: CurrentUser):
     document_b_text = Path(document_b_path).read_text(encoding="utf-8")
 
     try:
-        conflicts = compare_documents(
+        comparison = compare_documents(
             document_a=document_a_text,
             document_b=document_b_text,
             document_a_name=document_a["original_filename"],
@@ -657,19 +796,21 @@ def compare_two_documents(request: CompareRequest, user: CurrentUser):
         details={
             "document_a": document_a["original_filename"],
             "document_b": document_b["original_filename"],
-            "conflict_count": len(conflicts),
+            "assessment_status": comparison["assessment_status"],
+            "rejected_count": comparison["rejected_count"],
+            "conflict_count": len(comparison["conflicts"]),
         },
     )
 
     return {
         "document_a": document_a["original_filename"],
         "document_b": document_b["original_filename"],
-        "conflict_count": len(conflicts),
-        "conflicts": conflicts,
+        "conflict_count": len(comparison["conflicts"]),
+        **comparison,
     }
 
 
-@router.post("/gap-analysis")
+@router.post("/gap-analysis", dependencies=[Depends(limit_workflow("gap_analysis", 20))])
 def analyze_gaps(request: GapAnalysisRequest):
     try:
         gap_analysis = analyze_contract_gaps(

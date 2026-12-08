@@ -14,6 +14,11 @@ from app.api.control_monitoring import router as control_monitoring_router
 from app.api.evaluation import router as evaluation_router
 from app.api.evidence_investigations import router as evidence_investigations_router
 from app.api.obligations import router as obligations_router
+from app.api.live_evidence import router as live_evidence_router
+from app.api.exceptions import router as exceptions_router
+from app.api.compliance_replay import router as compliance_replay_router
+from app.api.auditor_room import router as auditor_room_router
+from app.api.vendor_promises import router as vendor_promises_router
 from app.core.config import settings
 from app.core.logging import RequestContextMiddleware, configure_logging
 from app.core.workspace_store import initialize_database, transaction
@@ -23,14 +28,17 @@ initialize_database()
 
 app = FastAPI(
     title="Agentic Compliance Copilot API",
-    version="2.0.0",
+    version="2.1.0",
     description="Evidence-grounded compliance intelligence: retrieval, NLI verification, obligation graphs, and human review.",
+    docs_url=None if settings.secure_cookies else "/docs",
+    redoc_url=None if settings.secure_cookies else "/redoc",
+    openapi_url=None if settings.secure_cookies else "/openapi.json",
 )
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(settings.cors_origins),
-    allow_credentials=False,
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -45,6 +53,11 @@ app.include_router(control_monitoring_router)
 app.include_router(evidence_investigations_router)
 app.include_router(obligations_router)
 app.include_router(agent_router)
+app.include_router(live_evidence_router)
+app.include_router(exceptions_router)
+app.include_router(compliance_replay_router)
+app.include_router(auditor_room_router)
+app.include_router(vendor_promises_router)
 
 
 @app.exception_handler(Exception)
@@ -53,7 +66,8 @@ async def unhandled_exception_handler(request: Request, error: Exception):
     logging.getLogger("compliance.error").exception("unhandled request error")
     return JSONResponse(
         status_code=500,
-        content={"detail": "The request could not be completed.", "request_id": request.headers.get("x-request-id")},
+        content={"detail": "The request could not be completed.", "request_id": getattr(request.state, "request_id", None)},
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
     )
 
 

@@ -115,6 +115,14 @@ def _register_document(
     character_count: int, owner: str,
 ) -> dict:
     _ensure(db)
+    # A durable upload job may retry after registry commit but before ack. Its
+    # server-assigned saved filename identifies that same upload, not a version.
+    existing = db.execute(
+        f"SELECT {', '.join(COLUMNS)} FROM documents WHERE owner = ? AND saved_filename = ?",
+        (owner, saved_filename),
+    ).fetchone()
+    if existing:
+        return _row_to_dict(existing)
     previous = db.execute(
         "SELECT id, version FROM documents WHERE owner = ? AND original_filename = ? "
         "ORDER BY version DESC LIMIT 1",
@@ -140,7 +148,8 @@ def _register_document(
 
     if previous:
         db.execute(
-            "UPDATE documents SET superseded_by = ?, status = 'superseded' WHERE id = ?",
+            "UPDATE documents SET superseded_by = ?, "
+            "status = CASE WHEN status = 'deleting' THEN status ELSE 'superseded' END WHERE id = ?",
             (document["id"], previous[0]),
         )
 
@@ -169,6 +178,23 @@ def get_previous_version(
 
 def list_documents() -> list[dict]:
     return load_registry()
+
+
+def retrieval_documents(*, include_history: bool = False) -> list[dict]:
+    """Registry metadata only; never opens source or chunk files during search.
+
+    Historical mode permits indexed superseded versions, not failed uploads.
+    A newer failed upload still supersedes its predecessor in default mode.
+    """
+    with transaction() as db:
+        _ensure(db)
+        predicate = ("status IN ('indexed', 'superseded') AND chunks_path IS NOT NULL"
+                     if include_history else
+                     "status = 'indexed' AND superseded_by IS NULL AND chunks_path IS NOT NULL")
+        rows = db.execute(
+            f"SELECT {', '.join(COLUMNS)} FROM documents WHERE {predicate}"
+        ).fetchall()
+        return [_row_to_dict(row) for row in rows]
 
 
 def get_document(document_id: str) -> dict | None:
@@ -203,13 +229,17 @@ def record_index_recovery(document_id: str, chunks_path: Path, username: str, co
 
 def _delete_document(db, document_id: str) -> bool:
     _ensure(db)
-    result = db.execute("DELETE FROM documents WHERE id = ?", (document_id,))
-    if result.rowcount != 1:
+    removed = db.execute("SELECT superseded_by FROM documents WHERE id = ?", (document_id,)).fetchone()
+    if removed is None:
         return False
+    # Splice history in this transaction. Only removal of the latest version
+    # promotes its predecessor. Never resurrect a partially deleted version.
+    successor = removed[0]
     db.execute(
-        "UPDATE documents SET superseded_by = NULL, "
-        "status = CASE WHEN chunks_path IS NULL THEN 'uploaded' ELSE 'indexed' END "
-        "WHERE superseded_by = ?",
-        (document_id,),
+        "UPDATE documents SET superseded_by = ?, status = CASE "
+        "WHEN status = 'deleting' THEN status WHEN ? IS NOT NULL THEN 'superseded' "
+        "WHEN chunks_path IS NULL THEN 'uploaded' ELSE 'indexed' END WHERE superseded_by = ?",
+        (successor, successor, document_id),
     )
+    db.execute("DELETE FROM documents WHERE id = ?", (document_id,))
     return True

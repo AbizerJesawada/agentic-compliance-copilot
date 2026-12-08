@@ -1,4 +1,4 @@
-"""Workspace authentication with signed bearer tokens.
+"""Workspace authentication with signed, persistent revocable sessions.
 
 There are no built-in credentials. Create accounts with
 ``python -m app.create_user`` or provide ``COMPLIANCE_DEMO_PASSWORD`` to the
@@ -17,11 +17,11 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from dotenv import load_dotenv
-
 from app.core.config import settings
+from app.core.migrations import ensure_schema_objects
+from app.core.workspace_store import transaction
 
-load_dotenv()
+SESSION_COOKIE = "compliance_session"
 
 USERS_FILE = settings.users_file
 TOKEN_SECRET = settings.resolved_token_secret()
@@ -83,6 +83,11 @@ def create_user(username: str, password: str, role: str) -> dict:
     record = {"username": username, "role": role, "password_hash": hash_password(password)}
     users.append(record)
     save_users(users)
+    # Account creation doubles as password/role replacement in the CLI. Revoke
+    # all existing sessions so replacing credentials never preserves old access.
+    with transaction() as db:
+        ensure_schema_objects(db, 9)
+        db.execute("DELETE FROM auth_sessions WHERE username = ?", (username,))
     return {"username": username, "role": role}
 
 
@@ -98,6 +103,7 @@ def authenticate_user(username: str, password: str) -> dict | None:
 
 def create_token(username: str, role: str) -> str:
     payload = {
+        "session_id": secrets.token_urlsafe(32),
         "username": username,
         "role": role,
         "expires_at": (
@@ -112,7 +118,26 @@ def create_token(username: str, role: str) -> str:
         encoded_payload.encode(),
         hashlib.sha256,
     ).hexdigest()
-    return f"{signature}.{encoded_payload}"
+    token = f"{signature}.{encoded_payload}"
+    now = datetime.now(timezone.utc).timestamp()
+    with transaction() as db:
+        ensure_schema_objects(db, 9)
+        db.execute("DELETE FROM auth_sessions WHERE expires_at <= ?", (now,))
+        db.execute(
+            "INSERT INTO auth_sessions VALUES (?, ?, ?, ?)",
+            (_token_hash(token), username, role, datetime.fromisoformat(payload["expires_at"]).timestamp()),
+        )
+    return token
+
+
+def _token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def revoke_token(token: str) -> None:
+    with transaction() as db:
+        ensure_schema_objects(db, 9)
+        db.execute("DELETE FROM auth_sessions WHERE session_hash = ?", (_token_hash(token),))
 
 
 def verify_token(token: str) -> dict | None:
@@ -131,10 +156,20 @@ def verify_token(token: str) -> dict | None:
         return None
     try:
         payload = json.loads(base64.urlsafe_b64decode(encoded_payload))
+        if not isinstance(payload, dict):
+            return None
         expires_at = datetime.fromisoformat(payload["expires_at"])
     except (binascii.Error, KeyError, TypeError, ValueError):
         return None
     if expires_at.tzinfo is None or datetime.now(timezone.utc) >= expires_at:
+        return None
+    with transaction() as db:
+        ensure_schema_objects(db, 9)
+        session = db.execute(
+            "SELECT username, role FROM auth_sessions WHERE session_hash = ? AND expires_at > ?",
+            (_token_hash(token), datetime.now(timezone.utc).timestamp()),
+        ).fetchone()
+    if not session or session != (payload.get("username"), payload.get("role")):
         return None
     return payload
 

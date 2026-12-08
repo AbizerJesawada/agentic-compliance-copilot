@@ -1,5 +1,7 @@
 "use client";
 
+import { useSessionUser } from "@/lib/use-session";
+
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   AlertTriangle,
@@ -14,7 +16,6 @@ import {
 import {
   analyseObligations,
   getObligationReport,
-  getStoredUser,
   listObligationReports,
   obligationExportUrl,
   request,
@@ -71,6 +72,7 @@ function download(url: string, filename: string) {
 }
 
 export default function ObligationsPage() {
+  const user = useSessionUser();
   const [documents, setDocuments] = useState<Document[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [useNli, setUseNli] = useState(false);
@@ -87,14 +89,14 @@ export default function ObligationsPage() {
 
   const [decision, setDecision] = useState<"accepted" | "changes_requested">("accepted");
   const [note, setNote] = useState("");
-  const canReview = ["reviewer", "admin"].includes(getStoredUser()?.role ?? "");
+  const canReview = ["reviewer", "admin"].includes(user?.role ?? "");
   const analysis = report?.analysis;
 
   useEffect(() => {
     const controller = new AbortController();
     Promise.all([
       request<{ documents: Document[] }>("/documents", { signal: controller.signal }),
-      listObligationReports(),
+      listObligationReports(controller.signal),
     ])
       .then(([library, saved]) => {
         if (controller.signal.aborted) return;

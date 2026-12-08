@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -11,7 +11,8 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import { getStoredUser } from "@/lib/api";
+import { logout, restoreSession } from "@/lib/api";
+import { useSessionUser } from "@/lib/use-session";
 import { HealthStatus } from "@/components/HealthStatus";
 import { cx } from "@/components/ui";
 
@@ -23,6 +24,7 @@ const primary: NavItem[] = [
   { href: "/documents", label: "Documents" },
   { href: "/obligations", label: "Obligations" },
   { href: "/agent", label: "Evidence agent" },
+  { href: "/assurance", label: "Assurance workspace" },
 ];
 
 const groups: { label: string; items: NavItem[] }[] = [
@@ -47,15 +49,6 @@ const groups: { label: string; items: NavItem[] }[] = [
   },
 ];
 
-function subscribeToUser(callback: () => void) {
-  window.addEventListener("storage", callback);
-  window.addEventListener("compliance-login", callback);
-  return () => {
-    window.removeEventListener("storage", callback);
-    window.removeEventListener("compliance-login", callback);
-  };
-}
-
 function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
 }
@@ -63,12 +56,14 @@ function isActive(pathname: string, href: string) {
 export function NavBar() {
   const router = useRouter();
   const pathname = usePathname();
-  const snapshot = useSyncExternalStore(
-    subscribeToUser,
-    () => localStorage.getItem("cc_user"),
-    () => null,
-  );
-  const user = snapshot ? getStoredUser() : null;
+  const user = useSessionUser();
+  const [logoutError, setLogoutError] = useState("");
+  useEffect(() => {
+    if (pathname === "/auditor-room/access") return;
+    const controller = new AbortController();
+    restoreSession(controller.signal).catch(() => { /* Retry on next navigation/reload. */ });
+    return () => controller.abort();
+  }, [pathname]);
   const [moreOpen, setMoreOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const moreRef = useRef<HTMLDivElement>(null);
@@ -94,11 +89,15 @@ export function NavBar() {
     };
   }, [moreOpen]);
 
-  function handleLogout() {
-    localStorage.removeItem("cc_token");
-    localStorage.removeItem("cc_user");
-    window.dispatchEvent(new Event("compliance-login"));
-    router.push("/login");
+  async function handleLogout() {
+    setLogoutError("");
+    try {
+      await logout();
+      closeMenus();
+      router.push("/login");
+    } catch {
+      setLogoutError("Sign-out could not be confirmed. Retry before leaving this device.");
+    }
   }
 
   const linkClass = (href: string) =>
@@ -113,8 +112,11 @@ export function NavBar() {
     group.items.some((item) => isActive(pathname, item.href)),
   );
 
+  if (pathname === "/auditor-room/access") return null;
+
   return (
     <nav className="sticky top-0 z-40 border-b border-zinc-800 bg-zinc-950/95 backdrop-blur">
+      {logoutError && <p role="alert" className="p-2 text-sm text-rose-300">{logoutError} <button onClick={() => void handleLogout()} className="underline">Retry sign out</button></p>}
       <div className="mx-auto flex min-h-14 max-w-[1600px] items-center gap-3 px-3 sm:px-6">
         <Link href="/" className="flex shrink-0 items-center gap-2" onClick={closeMenus}>
           <span className="grid size-8 place-items-center rounded-lg bg-teal-400 text-zinc-950">

@@ -1,19 +1,31 @@
 from typing import Annotated
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from app.core.workflow_limits import workflow_limiter
 
-from app.services.auth import load_users, verify_token
+from app.services.auth import SESSION_COOKIE, load_users, verify_token
+from app.core.config import settings
+
+
+def check_origin(request: Request, *, require=False) -> None:
+    origin = request.headers.get("origin")
+    if (require and not origin) or (origin is not None and origin not in settings.cors_origins):
+        raise HTTPException(403, "Request origin is not allowed.")
 
 
 bearer = HTTPBearer(auto_error=False)
 
 
 def current_user(
+    request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
 ) -> dict:
-    claims = verify_token(credentials.credentials) if credentials else None
+    # Explicit bearer remains available for API/MCP clients and takes precedence.
+    token = credentials.credentials if credentials else request.cookies.get(SESSION_COOKIE)
+    if token and not credentials and request.method not in {"GET", "HEAD", "OPTIONS"}:
+        check_origin(request, require=True)
+    claims = verify_token(token) if token else None
     if claims:
         for user in load_users():
             if user["username"] == claims.get("username") and user["role"] == claims.get("role"):

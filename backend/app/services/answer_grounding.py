@@ -153,6 +153,75 @@ def lexical_contradiction(sentence: str, passage: str) -> float:
     return 0.0
 
 
+QUANTITY = re.compile(
+    r"\b(\d+(?:\.\d+)?)\s*[- ]?\s*(minutes?|hours?|days?|weeks?|months?|years?|%)\b",
+    re.IGNORECASE,
+)
+QUALIFIER = re.compile(r"\b(?:unless|except|only|provided that|subject to|if|when|until|before|after)\b", re.I)
+CAPITALIZED = re.compile(r"\b[A-Z][a-zA-Z]{2,}\b")
+NAMED_SCOPE = re.compile(r"\b(?:in|outside|within|for)\s+(?:the\s+)?([A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){0,3})\b")
+ACTOR_ROLES = {"controller", "processor", "vendor", "supplier", "employee", "officer", "manager", "administrator", "auditor", "reviewer", "operator", "customer", "provider", "contractor"}
+MODAL_BOUNDARY = re.compile(r"\b(?:must|shall|may|should)\b", re.I)
+UNIT_FACTORS = {"minute": 1, "hour": 60, "day": 1440, "week": 10080}
+
+
+def _quantities(text: str) -> set[tuple[float, str]]:
+    result = set()
+    for number, unit in QUANTITY.findall(CITATION.sub("", text)):
+        unit = unit.lower().rstrip("s")
+        factor = UNIT_FACTORS.get(unit)
+        result.add((float(number) * (factor or 1), "minute" if factor else unit))
+    return result
+
+
+def _active_actor(text: str) -> set[str]:
+    parts = MODAL_BOUNDARY.split(text, maxsplit=1)
+    if len(parts) != 2 or re.match(r"\s*(?:not\s+)?be\b", parts[1], re.I):
+        return set()  # Do not invent an actor for a passive sentence.
+    return _content_words(parts[0]) & ACTOR_ROLES
+
+
+def critical_mismatch(claim: str, evidence: str) -> str | None:
+    """Conservative veto, not an entailment model. Compare individual clauses.
+
+    Citation numbers are never evidence. Exact quotations are safe from this
+    veto; paraphrases must preserve quantities, polarity and material qualifiers.
+    """
+    clean = CITATION.sub("", claim).strip().rstrip(".!?")
+    if " ".join(clean.lower().split()) == " ".join(evidence.lower().strip().rstrip(".!?").split()):
+        return None
+    claim_quantities, source_quantities = _quantities(clean), _quantities(evidence)
+    if claim_quantities and not claim_quantities <= source_quantities:
+        return "quantity or unit is not supported"
+    # Bare numbers (counts, percentages, monetary values) must also be sourced.
+    bare_claim = set(NUMBER.findall(QUANTITY.sub("", clean)))
+    bare_source = set(NUMBER.findall(QUANTITY.sub("", evidence)))
+    if not bare_claim <= bare_source:
+        return "number is not supported"
+    if bool(NEGATION.search(clean)) != bool(NEGATION.search(evidence)):
+        return "polarity or exception differs"
+    source_qualifiers = {match.group().lower() for match in QUALIFIER.finditer(evidence)}
+    claim_qualifiers = {match.group().lower() for match in QUALIFIER.finditer(clean)}
+    if not source_qualifiers <= claim_qualifiers:
+        return "source condition, exception or temporal direction was changed or omitted"
+    evidence_words = _content_words(evidence)
+    for word in CAPITALIZED.findall(clean):
+        if word.lower() not in STOPWORDS and stem(word) not in evidence_words:
+            return "named entity or capitalized subject is not supported"
+    normalized_claim = " ".join(clean.lower().split())
+    for scope in NAMED_SCOPE.findall(evidence):
+        if not re.search(r"\b" + re.escape(scope.lower()) + r"\b", normalized_claim):
+            return "named source scope was changed or omitted"
+    claim_actor, evidence_actor = _active_actor(clean), _active_actor(evidence)
+    if len(claim_actor) == len(evidence_actor) == 1 and claim_actor != evidence_actor:
+        return "obligation actor or recipient direction differs"
+    if OBLIGATION.search(clean) and PERMISSION.search(evidence) and not OBLIGATION.search(evidence):
+        return "permission was promoted to obligation"
+    if PERMISSION.search(clean) and OBLIGATION.search(evidence) and not PERMISSION.search(evidence):
+        return "obligation was changed to permission"
+    return None
+
+
 def _nli_support(sentence: str, passage: str) -> tuple[bool, float] | None:
     try:
         from app.nli.model import NLIUnavailable, classify_pair
@@ -167,7 +236,7 @@ def verify_answer(
     sources: list[dict],
     *,
     use_nli: bool | None = None,
-    minimum_score: float = 0.5,
+    minimum_score: float = 0.7,
 ) -> GroundingReport:
     """Validate citations and estimate whether the answer is grounded.
 
@@ -190,7 +259,7 @@ def verify_answer(
         citations = [int(value) for value in CITATION.findall(sentence)]
         if not citations:
             # Sentences without a claim (headings, the abstention string) are ignored.
-            if sentence == ABSTENTION or len(_content_words(sentence)) < 3:
+            if sentence == ABSTENTION or sentence.startswith("#"):
                 continue
             report.unsupported_sentences.append(sentence)
             report.sentences.append(SentenceVerdict(sentence, [], False, 0.0, "no citation"))
@@ -204,19 +273,31 @@ def verify_answer(
             report.sentences.append(SentenceVerdict(sentence, citations, False, 0.0, "invalid citation"))
             continue
 
-        passages = "\n".join(
-            sources[value - 1].get("text") or "" for value in valid
-        )
-        lexical = lexical_support(sentence, passages)
-        score = lexical
-        reason = "lexical overlap"
-        if use_nli:
-            nli = _nli_support(sentence, passages)
-            if nli is not None:
-                supported, entailment = nli
-                score = max(lexical, entailment) if supported else min(lexical, entailment)
-                reason = f"nli entailment {entailment:.2f}"
-        supported = score >= minimum_score
+        # Never combine unrelated sentences into a bag of words that can
+        # accidentally support a fabricated composite claim.
+        candidates = [
+            part.strip()
+            for value in valid
+            for part in SENTENCE_BOUNDARY.split(sources[value - 1].get("text") or "")
+            if part.strip()
+        ]
+        score, reason = 0.0, "no supporting passage"
+        for passage in candidates:
+            lexical = lexical_support(sentence, passage)
+            mismatch = critical_mismatch(sentence, passage)
+            candidate_score = 0.0 if mismatch else lexical
+            candidate_reason = mismatch or "lexical overlap; critical facts preserved"
+            if use_nli and not mismatch:
+                nli = _nli_support(sentence, passage)
+                if nli is not None:
+                    supported, entailment = nli
+                    candidate_score = max(lexical, entailment) if supported else 0.0
+                    candidate_reason = f"nli entailment {entailment:.2f}"
+                else:
+                    candidate_reason += "; NLI unavailable (lexical fallback)"
+            if candidate_score > score or reason == "no supporting passage":
+                score, reason = candidate_score, candidate_reason
+        supported = score >= minimum_score and not any(value not in valid for value in citations)
         report.sentences.append(SentenceVerdict(sentence, valid, supported, round(score, 4), reason))
         if not supported:
             report.unsupported_sentences.append(sentence)
@@ -230,7 +311,8 @@ def verify_answer(
         not checked
         or not report.citations
         or report.score < minimum_score
-        or len(report.unsupported_sentences) > len(checked) / 2
+        or bool(report.unsupported_sentences)
+        or bool(report.invalid_citations)
     )
     return report
 

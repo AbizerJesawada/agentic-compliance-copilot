@@ -22,6 +22,23 @@ directory, try setting `$env:UV_THREADPOOL_SIZE = '1'` before running
 A Linux runner can execute the manual **Docker runtime smoke** workflow
 against disposable credentials and storage.
 
+### Browser sessions and document processing
+
+Use the same hostname for frontend and API (for example 127.0.0.1 for both,
+not localhost for one and 127.0.0.1 for the other). Production/staging require
+HTTPS origins and a persistent signing secret; use a same-site reverse proxy.
+Browser sessions are HttpOnly, revocable cookies. MCP/API bearer tokens remain
+supported. All old stateless tokens must be replaced by signing in after upgrade.
+
+The native queued-upload option requires `python -m app.document_worker` in a
+separate backend terminal. Compose includes this worker and shares the explicit
+`/workspace/data` storage root and environment with the API. Synchronous upload
+remains compatible. GET `/documents/jobs` lists recent owner/admin operations;
+GET `/documents/jobs/{id}` reports progress; POST `/documents/jobs/{id}/retry`
+replays a failed operation. Failed uploads retain raw files. Partial deletions
+leave an unsearchable tombstone until retry finishes cleanup. See the
+[hardening/recovery notes](hardening-2026-12.md) before deleting any artifacts.
+
 ### Local investigation models
 
 For a native backend deployment, run Ollama on the API host and install
@@ -46,9 +63,10 @@ include the project name when backing up or restoring it.
 
 ## Existing data and backups
 
-1. Stop the backend before copying the persistent workspace directory or
-   volume. Back up SQLite, legacy data, ChromaDB, uploads, extracted text,
-   chunks, and account data together. Store secret configuration separately.
+1. Stop the backend, document-worker and monitor-worker before copying the
+   persistent workspace directory or volume. Back up SQLite, legacy data,
+   ChromaDB (including retrieval.sqlite3), uploads, extracted text, chunks,
+   job locks/journal and account data together. Store secrets separately.
 2. Run the application from its existing backend working directory. The
    first access imports the legacy registry, control queue, audit, and
    feedback into SQLite. The source JSON remains in place.

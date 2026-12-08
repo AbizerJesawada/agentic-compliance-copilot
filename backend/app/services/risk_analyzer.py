@@ -99,8 +99,9 @@ def analyze_compliance_risk(matches: list[dict]) -> dict:
             )
 
     return {
-        "risk_level": get_risk_level(risk_score),
-        "risk_score": risk_score,
+        "assessment_status": "completed" if matches else "insufficient_evidence",
+        "risk_level": get_risk_level(risk_score) if matches else None,
+        "risk_score": risk_score if matches else None,
         "signals_found": signals_found,
         "evidence": evidence,
         "recommendations": recommendations,

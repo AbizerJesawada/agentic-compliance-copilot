@@ -15,6 +15,11 @@ shows every step it took.
 | Evidence tests | Every obligation compiles to a test procedure, the evidence to request, acceptance criteria, frequency, sample size, and priority. |
 | Evidence agent | Plans compliance sub-questions, selects tools, verifies passages, searches for exceptions after a contradiction, and stops on sufficiency, no-progress, or budget. Runs are persisted and compared against a single-shot baseline. |
 | Reviews | Obligation reports and agent runs are owner-scoped, require a reviewer or admin to decide, and write the decision and audit entry in one transaction. |
+| Live evidence verification | Read-only GitHub observations check approval configuration, force pushes and available pre-merge reviews; incomplete coverage remains unknown. Strict imported fixtures provide an explicitly unverified offline demo. |
+| Exception expiry | Scoped, time-limited risk exceptions require compensating evidence and an independent reviewer; expiry, renewal and revocation preserve history. |
+| Historical replay | Reconstruct explicitly effective policy versions and known evidence/exception states at a separate knowledge cutoff; overlaps and missing historical proof remain ambiguous/unknown. |
+| Auditor rooms | A separate reviewer freezes manually redacted excerpts behind expiring, view-capped and revocable bearer access; raw source and credentials are never in the public response. |
+| Vendor promises | Independently approve typed contractual deadlines, then check dated CSV observations with per-event evidence and explicit population-completeness limits. |
 | Existing workflows | Document comparison, gap analysis, change impact, evidence investigations, control monitoring, evaluation, and the audit trail remain available. |
 
 Everything runs locally. Gemini is optional and only receives text when you
@@ -33,7 +38,14 @@ python -m uvicorn app.main:app --reload --reload-dir app
 ```
 
 There are no built-in credentials. `TOKEN_SECRET` must be at least 32 characters
-for sessions to survive a restart; otherwise an ephemeral secret is generated.
+for sessions to survive a restart; development can use an ephemeral secret.
+Production/staging reject missing secrets, demo accounts and non-HTTPS origins.
+Browser sessions use HttpOnly cookies; bearer tokens remain supported for MCP/API
+clients. Existing browser users must sign in again after this upgrade.
+
+For optional queued uploads, run `python -m app.document_worker` in another
+backend terminal. Compose starts this worker automatically. Synchronous uploads
+remain the default; failed jobs retain their source for owner/admin retry.
 
 In a second terminal, from `frontend`:
 
@@ -42,9 +54,27 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. API documentation is at
+Open http://127.0.0.1:3000 (use the same hostname as the API for cookie sessions).
+API documentation is at
 http://127.0.0.1:8000/docs, and `GET /health` / `GET /ready` are the liveness and
 readiness probes used by the UI status pill.
+
+## Assurance workspace
+
+Open `/assurance` for all five operational workflows. Use separate analyst and
+reviewer accounts: the creator cannot approve their own exception/vendor promise
+or publish their own auditor package (even as admin). Create a second account
+with the existing backend user CLI; no demo credentials are built in.
+
+- [Read-only GitHub verification and offline fixture](docs/live-evidence.md)
+- [Exception expiry and bitemporal historical replay](docs/exceptions-replay.md)
+- [Manually redacted, expiring auditor access](docs/auditor-room.md)
+- [Vendor deadlines and synthetic CSV walkthrough](docs/vendor-promises.md)
+- [Feature overview and verification record](docs/assurance-features.md)
+
+Unknown means insufficient evidence, not compliance. Imported assertions are
+explicitly unverified; a shared bearer link is not recipient identity verification.
+Keep sensitive deployments private and use HTTPS before sharing externally.
 
 ## Configuration
 
@@ -56,6 +86,24 @@ All settings live in `backend/.env.example` with comments. The important ones:
   evaluation notes)
 - `COMPLIANCE_NLI=1` to enable NLI conflict detection and NLI grounding
 - `GOOGLE_API_KEY` and `GEMINI_MODEL` for generative answers
+- `COMPLIANCE_GITHUB_TOKEN` for read-only live verification (server-side only;
+  restrict the credential to explicitly approved repositories and minimum read permissions)
+
+## Private local pilot readiness
+
+The feature set is frozen. A separate **synthetic-only local HTTPS pilot** now
+exercises encrypted offline backups, fresh-volume recovery, restored-access
+invalidation and dry-run-first retention. It never upgrades or stops your normal
+stack, uses no live provider credentials, and installs no system certificates.
+
+See the [pilot runbook and readiness gates](docs/pilot-readiness.md),
+[HTTPS setup](docs/pilot-https.md), [encrypted recovery](docs/pilot-backup.md),
+[retention/legal holds](docs/pilot-retention.md), and
+[authored safety evaluation](docs/pilot-evaluation.md).
+
+Passing a local synthetic rehearsal is **not approval for sensitive customer
+production data**. Real-world model accuracy, authorized GitHub access, domain TLS,
+organization-specific retention and operational ownership still need validation.
 
 ## Architecture
 
@@ -70,10 +118,13 @@ frontend (Next.js)  ──HTTP──▶  FastAPI
                                 └── core/           settings, logging, migrations, SQLite
 ```
 
-- SQLite (WAL, foreign keys, `BEGIN IMMEDIATE`) holds all state; schema versions
-  1–8 are applied idempotently and legacy JSON files are imported once.
-- Chroma stores dense embeddings; the fused lexical scorers run over the dense
-  candidate pool so retrieval cost stays bounded.
+- SQLite (WAL, foreign keys, `BEGIN IMMEDIATE`) holds workspace state and
+  revocable sessions; schema migrations are idempotent and legacy JSON imports once.
+- Chroma supplies dense candidates and persisted FTS5 supplies independent lexical
+  candidates. Their bounded union is fused/reranked; only current indexed versions
+  are searched by default. Historical search is an explicit option.
+- Document operations are journaled with fenced leases and crash-released locks;
+  retries reconcile partial file/index/registry failures.
 - LangGraph orchestrates the RAG and risk graphs; the evidence agent uses an
   explicit, inspectable policy loop instead of an opaque LLM planner.
 
@@ -81,10 +132,17 @@ frontend (Next.js)  ──HTTP──▶  FastAPI
 
 ```powershell
 # backend (from backend/)
-$env:PYTHONPATH="."; python -m unittest discover -s tests -t .   # 109 tests, 1 skipped
+$env:PYTHONPATH="."; python -m unittest discover -s tests -t .
 # frontend (from frontend/)
+npm ci
+npm test
 npm run lint
 npm run build
+# Optional browser suite (isolated loopback ports 3019/8019 must be free):
+npx playwright install chromium
+$env:COMPLIANCE_REAL_BROWSER_TESTS="1"
+# Set COMPLIANCE_TEST_PYTHON to your backend venv Python if not on PATH.
+npm run test:e2e
 ```
 
 The research harnesses under `backend/research/` reproduce the retrieval and
@@ -101,6 +159,9 @@ decisions remain the control of record.
 
 ## Further reading
 
+- [Hardening changes, recovery and validation](docs/hardening-2026-12.md)
+- [Session security and deployment requirements](docs/security-hardening.md)
+- [Current-version hybrid retrieval and repair](retrieval-hardening.md)
 - [Architecture](docs/architecture.md) and [workflow diagram](docs/workflow.md)
 - [Obligation graph and evidence tests](docs/obligations.md)
 - [Evidence agent](docs/agent.md)

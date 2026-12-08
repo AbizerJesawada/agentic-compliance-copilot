@@ -89,7 +89,7 @@ export default function ChatSidebar({
                   key={conversation.session_id}
                   type="button"
                   onClick={() => onSelectSession(conversation)}
-                  disabled={Boolean(openingSessionId)}
+                  disabled={isOpening}
                   title="Open saved conversation"
                   className={`w-full border-l-2 px-3 py-2 text-left transition ${
                     isActive

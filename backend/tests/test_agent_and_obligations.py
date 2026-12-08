@@ -215,7 +215,7 @@ class FakeTools:
     def verify(self, claim, passage):
         self.calls.append(("verify", claim))
         return {
-            "method": "lexical", "relation": "contradicts" if self.contradict else "supports",
+            "method": "nli", "relation": "contradicts" if self.contradict else "supports",
             "support": 0.2 if self.contradict else 0.9,
             "contradiction": 0.9 if self.contradict else 0.0, "confidence": 0.9,
         }
@@ -305,7 +305,8 @@ class AgentRuntimeTests(unittest.TestCase):
                 "matches": [
                     {
                         "text": text,
-                        "metadata": {"source_path": name},
+                        "metadata": {"source_path": name, "provenance_verified": True,
+                                     "source_type": "primary_record" if "exception" in name else "summary" if "export" in name else "policy"},
                         "score": 1.0,
                     }
                     for name, text in documents

@@ -99,6 +99,16 @@ MIGRATIONS: dict[int, list[str]] = {
     5: [CONVERSATION_MESSAGES_DDL],
     6: [FEEDBACK_DDL],
     7: INDEX_STATEMENTS,
+    9: [
+        "CREATE TABLE IF NOT EXISTS auth_sessions ("
+        "session_hash TEXT PRIMARY KEY, username TEXT NOT NULL, role TEXT NOT NULL, "
+        "expires_at REAL NOT NULL)",
+        "CREATE INDEX IF NOT EXISTS auth_sessions_expiry ON auth_sessions(expires_at)",
+        "CREATE TABLE IF NOT EXISTS rate_limit_events ("
+        "id TEXT PRIMARY KEY, bucket TEXT NOT NULL, operation TEXT NOT NULL, at REAL NOT NULL)",
+        "CREATE INDEX IF NOT EXISTS rate_limit_bucket ON rate_limit_events(bucket, operation, at)",
+        "CREATE INDEX IF NOT EXISTS rate_limit_expiry ON rate_limit_events(at)",
+    ],
     8: [
         "CREATE TABLE IF NOT EXISTS agent_runs ("
         "id TEXT PRIMARY KEY, owner TEXT NOT NULL, created_at TEXT NOT NULL, "

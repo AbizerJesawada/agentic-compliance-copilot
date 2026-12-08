@@ -303,67 +303,18 @@ def _recursive_split(
 
 
 def chunk_csv_rows(text: str) -> list[str]:
-    cleaned_text = text.strip()
-
-    if not cleaned_text:
-        return []
-
-    lines = [
-        line.strip()
-        for line in cleaned_text.splitlines()
-        if line.strip()
-    ]
-
-    if len(lines) >= 2 and "|" in lines[0]:
-        headers = [
-            header.strip()
-            for header in lines[0].split("|")
-        ]
-
+    reader = csv.reader(StringIO(text, newline=""), strict=True)
+    try:
+        rows = (row for row in reader if row)  # Ignore blank records, not empty cells.
+        headers = next(rows, None)
+        if headers is None:
+            return []
         chunks = []
-
-        for row_number, line in enumerate(lines[1:], start=1):
-            values = [
-                value.strip()
-                for value in line.split("|")
-            ]
-
+        for row_number, values in enumerate(rows, start=1):
             if len(headers) != len(values):
-                raise ValueError(
-                    "CSV row has a different number of values than headers."
-                )
-
-            row_parts = [f"CSV row: {row_number}"]
-
-            for header, value in zip(headers, values):
-                if value:
-                    row_parts.append(f"{header}: {value}")
-
-            chunks.append("\n".join(row_parts))
-
+                raise ValueError("CSV row has a different number of values than headers.")
+            fields = [f"{header}: {value}" for header, value in zip(headers, values)]
+            chunks.append("\n".join([f"CSV row: {row_number}", *fields]))
         return chunks
-
-    reader = csv.DictReader(StringIO(cleaned_text))
-
-    if not reader.fieldnames:
-        raise ValueError(
-            "CSV file must contain a header row."
-        )
-
-    chunks = []
-
-    for row_number, row in enumerate(reader, start=1):
-        row_parts = [f"CSV row: {row_number}"]
-
-        for column_name, value in row.items():
-            cleaned_value = (value or "").strip()
-
-            if cleaned_value:
-                row_parts.append(
-                    f"{column_name}: {cleaned_value}"
-                )
-
-        if len(row_parts) > 1:
-            chunks.append("\n".join(row_parts))
-
-    return chunks
+    except csv.Error as error:
+        raise ValueError(f"Invalid CSV: {error}") from error

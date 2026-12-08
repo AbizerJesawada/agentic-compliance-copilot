@@ -99,6 +99,10 @@ def _sources(matches: list[dict]) -> list[dict]:
             "chunk_id": match.get("id"),
             "source_path": metadata.get("source_path"),
             "chunk_index": metadata.get("chunk_index"),
+            "document_id": metadata.get("document_id"),
+            "document_version": metadata.get("document_version"),
+            "document_name": metadata.get("document_name"),
+            "historical": metadata.get("historical", False),
             "distance": match.get("distance"),
             "text": match.get("text", ""),
         })

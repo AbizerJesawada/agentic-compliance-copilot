@@ -7,6 +7,8 @@ the behaviour we want from an autonomous loop.
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
+from threading import BoundedSemaphore
 from dataclasses import dataclass
 from pathlib import Path
 from time import perf_counter
@@ -17,6 +19,10 @@ from app.services.answer_grounding import lexical_contradiction, lexical_support
 from app.services.document_registry import get_document
 
 MAX_DOCUMENT_BYTES = 120_000
+# A timed-out read-only tool may finish in the background; never create an
+# unbounded queue of those calls. Python threads cannot be forcibly cancelled.
+_TOOL_POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="evidence-tool")
+_TOOL_SLOTS = BoundedSemaphore(4)
 
 
 @dataclass(frozen=True)
@@ -52,7 +58,8 @@ def read_document(document_id: str) -> dict:
     path = Path(record.get("extracted_text_path") or "")
     if not path.is_file():
         raise ValueError("Document text is unavailable.")
-    data = path.read_bytes()[: MAX_DOCUMENT_BYTES + 1]
+    with path.open("rb") as source:
+        data = source.read(MAX_DOCUMENT_BYTES + 1)
     if len(data) > MAX_DOCUMENT_BYTES:
         raise ValueError("Document exceeds the analysis limit.")
     return {
@@ -113,7 +120,22 @@ class ToolRegistry:
     def names(self) -> list[str]:
         return sorted(self._tools)
 
-    def call(self, name: str, arguments: dict) -> dict:
+    def call(self, name: str, arguments: dict, *, timeout_seconds: float | None = None) -> dict:
+        if timeout_seconds is not None:
+            if timeout_seconds <= 0 or not _TOOL_SLOTS.acquire(blocking=False):
+                return {"ok": False, "error": "Tool deadline or concurrency budget exhausted.", "timed_out": True}
+            try:
+                future = _TOOL_POOL.submit(self.call, name, arguments)
+            except Exception:
+                _TOOL_SLOTS.release()
+                raise
+            future.add_done_callback(lambda _: _TOOL_SLOTS.release())
+            try:
+                return future.result(timeout=timeout_seconds)
+            except FutureTimeout:
+                future.cancel()
+                return {"ok": False, "error": "Tool deadline exceeded.", "timed_out": True,
+                        "duration_ms": round(timeout_seconds * 1000, 2)}
         tool = self._tools.get(name)
         if tool is None:
             return {"ok": False, "error": f"Unknown tool {name!r}."}

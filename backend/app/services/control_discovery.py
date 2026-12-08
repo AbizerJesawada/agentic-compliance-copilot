@@ -57,10 +57,7 @@ def discover_additional_controls(
     context: str,
     known_signals: list[str],
     passages: list[str],
-) -> list[dict]:
-    if not context.strip():
-        return []
-
+) -> tuple[list[dict], int]:
     validate_model_input(context)
     chain = CONTROL_DISCOVERY_PROMPT | get_llm() | StrOutputParser()
 
@@ -72,7 +69,9 @@ def discover_additional_controls(
             }
         )
 
-    return grounded_controls(parse_json_array(response, "control discovery"), passages)
+    candidates = parse_json_array(response, "control discovery")
+    controls = grounded_controls(candidates, passages)
+    return controls, len(candidates) - len(controls)
 
 
 def run_control_discovery(query: str, retrieval_query: str, top_k: int) -> dict:
@@ -81,9 +80,10 @@ def run_control_discovery(query: str, retrieval_query: str, top_k: int) -> dict:
 
     controls = []
     discovery_error = None
+    rejected_count = 0
     if matches:
         try:
-            controls = discover_additional_controls(
+            controls, rejected_count = discover_additional_controls(
                 context=build_context_from_matches(matches),
                 known_signals=signals,
                 passages=[match["text"] for match in matches],
@@ -100,7 +100,24 @@ def run_control_discovery(query: str, retrieval_query: str, top_k: int) -> dict:
             logger.warning("Control discovery failed (%s)", type(error).__name__)
             discovery_error = "Could not generate additional controls."
 
+    if not matches:
+        status, message = "insufficient_evidence", "No passages were retrieved. Control discovery was not performed."
+    elif discovery_error:
+        status, message = "provider_error", "The model could not complete control discovery. Retry the assessment."
+    elif rejected_count and not controls:
+        status, message = "rejected_evidence", "No proposed controls passed evidence verification. Review the source passages."
+    else:
+        status = "completed"
+        message = "\n\n".join(
+            f"{item['control_name']}: {item['recommendation']}" for item in controls
+        ) or "No additional controls were identified in the retrieved passages."
+        if rejected_count:
+            message += f"\n\n{rejected_count} other candidate(s) were excluded during verification."
+
     return {
+        "assessment_status": status,
+        "assessment_message": message,
+        "rejected_count": rejected_count,
         "retrieved_chunk_count": len(matches),
         "known_signals": signals,
         "additional_controls": controls,

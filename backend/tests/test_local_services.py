@@ -41,14 +41,16 @@ class TextChunkerTests(unittest.TestCase):
 
         self.assertEqual(chunks, ["abcdef", "efghij"])
 
-    def test_pipe_delimited_csv_rows_keep_each_record_together(self):
-        chunks = chunk_csv_rows(
-            "vendor | frequency\nBeta Ltd | quarterly\nAcme Corp | annual"
-        )
+    def test_csv_preserves_columns_even_with_duplicate_headers_and_empty_cells(self):
+        chunks = chunk_csv_rows('a|b,a|b\r\n"left, with ""quotes""", right \r\n,\r\n')
+        self.assertEqual(chunks, [
+            'CSV row: 1\na|b: left, with "quotes"\na|b:  right ',
+            'CSV row: 2\na|b: \na|b: ',
+        ])
 
-        self.assertEqual(len(chunks), 2)
-        self.assertIn("vendor: Beta Ltd", chunks[0])
-        self.assertIn("frequency: quarterly", chunks[0])
+    def test_csv_rejects_wrong_width_without_shifting_columns(self):
+        with self.assertRaisesRegex(ValueError, "number of values"):
+            chunk_csv_rows('vendor,note\nBeta')
 
 
 class ModelOutputTests(unittest.TestCase):

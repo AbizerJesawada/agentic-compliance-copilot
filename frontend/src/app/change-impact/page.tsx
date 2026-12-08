@@ -1,8 +1,10 @@
 "use client";
 
+import { useSessionUser } from "@/lib/use-session";
+
 import { useEffect, useState, type FormEvent } from "react";
 import { GitCompareArrows, ClipboardCheck } from "lucide-react";
-import { API_BASE_URL, apiFetch, errorDetail, getStoredUser } from "@/lib/api";
+import { API_BASE_URL, apiFetch, errorDetail } from "@/lib/api";
 
 type PolicyDocument = { id: string; original_filename: string; version: number };
 type Passage = { quote: string; start_line: number; end_line: number };
@@ -44,6 +46,7 @@ function Excerpt({ passage, title }: { passage: Passage; title: string }) {
 }
 
 export default function ChangeImpactPage() {
+  const user = useSessionUser();
   const [documents, setDocuments] = useState<PolicyDocument[]>([]);
   const [history, setHistory] = useState<Summary[]>([]);
   const [before, setBefore] = useState("");
@@ -53,7 +56,7 @@ export default function ChangeImpactPage() {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
-  const [canReview, setCanReview] = useState(false);
+  const canReview = ["reviewer", "admin"].includes(user?.role ?? "");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -68,7 +71,6 @@ export default function ChangeImpactPage() {
       setDocuments(library.documents);
       setHistory(saved.reports);
       if (linked) setReport(linked);
-      setCanReview(["reviewer", "admin"].includes(getStoredUser()?.role ?? ""));
     }).catch((failure: Error) => {
       if (!controller.signal.aborted) setError(failure.message);
     }).finally(() => {

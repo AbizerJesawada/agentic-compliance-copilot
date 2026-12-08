@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import sys
 import time
 from contextvars import ContextVar
@@ -28,7 +29,7 @@ class JsonFormatter(logging.Formatter):
         }
         if record.exc_info:
             payload["exception"] = self.formatException(record.exc_info)
-        for key in ("method", "path", "status", "duration_ms", "user"):
+        for key in ("method", "path", "status", "duration_ms", "user", "request_id"):
             if hasattr(record, key):
                 payload[key] = getattr(record, key)
         return json.dumps(payload, ensure_ascii=False)
@@ -47,7 +48,9 @@ def configure_logging() -> None:
 
 class RequestContextMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
-        request_id = request.headers.get("x-request-id") or uuid4().hex
+        supplied = request.headers.get("x-request-id", "")
+        request_id = supplied if re.fullmatch(r"[A-Za-z0-9._-]{1,128}", supplied) else uuid4().hex
+        request.state.request_id = request_id
         token = request_id_context.set(request_id)
         started = time.perf_counter()
         logger = logging.getLogger("compliance.request")
@@ -74,6 +77,7 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
                 "path": request.url.path,
                 "status": response.status_code,
                 "duration_ms": duration_ms,
+                "request_id": request_id,
             },
         )
         return response

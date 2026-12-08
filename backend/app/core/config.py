@@ -11,8 +11,13 @@ import os
 import secrets
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit
+
+from dotenv import load_dotenv
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
+# Load before any Settings default factories run; explicit environment wins.
+load_dotenv(BACKEND_ROOT / ".env", override=False)
 
 
 def _flag(name: str, default: bool = False) -> bool:
@@ -25,8 +30,8 @@ def _flag(name: str, default: bool = False) -> bool:
 def _int(name: str, default: int) -> int:
     try:
         return int(os.getenv(name, str(default)))
-    except ValueError:
-        return default
+    except ValueError as error:
+        raise ValueError(f"{name} must be an integer") from error
 
 
 def _path(name: str, default: Path) -> Path:
@@ -67,6 +72,39 @@ class Settings:
     log_level: str = field(default_factory=lambda: os.getenv("COMPLIANCE_LOG_LEVEL", "INFO"))
     monitor_interval_seconds: int = field(default_factory=lambda: _int("COMPLIANCE_MONITOR_INTERVAL", 300))
     max_conversation_messages: int = field(default_factory=lambda: _int("COMPLIANCE_MAX_CONVERSATION_MESSAGES", 200))
+
+    def __post_init__(self) -> None:
+        if self.environment not in {"development", "test", "staging", "production"}:
+            raise ValueError("COMPLIANCE_ENV must be development, test, staging, or production")
+        limits = {
+            "TOKEN_TTL_HOURS": (self.token_ttl_hours, 1, 168),
+            "COMPLIANCE_MAX_UPLOAD_BYTES": (self.max_upload_bytes, 1, 100 * 1024 * 1024),
+            "COMPLIANCE_MONITOR_INTERVAL": (self.monitor_interval_seconds, 1, 86400),
+            "COMPLIANCE_MAX_CONVERSATION_MESSAGES": (self.max_conversation_messages, 1, 10000),
+        }
+        for name, (value, minimum, maximum) in limits.items():
+            if not minimum <= value <= maximum:
+                raise ValueError(f"{name} must be between {minimum} and {maximum}")
+        if not self.cors_origins or any(
+            urlsplit(origin).scheme not in {"http", "https"}
+            or not urlsplit(origin).netloc
+            or urlsplit(origin).path not in {"", "/"}
+            or urlsplit(origin).query or urlsplit(origin).fragment
+            or "*" in origin or "@" in origin
+            for origin in self.cors_origins
+        ):
+            raise ValueError("COMPLIANCE_CORS_ORIGINS must contain explicit HTTP(S) origins")
+        if self.secure_cookies:
+            if len(self.token_secret) < 32 or self.token_secret.startswith("replace-with-"):
+                raise ValueError("Production/staging requires TOKEN_SECRET of at least 32 characters")
+            if self.demo_accounts:
+                raise ValueError("Demo accounts must be disabled in production/staging")
+            if any(not origin.startswith("https://") for origin in self.cors_origins):
+                raise ValueError("Production/staging browser origins must use HTTPS")
+
+    @property
+    def secure_cookies(self) -> bool:
+        return self.environment in {"production", "staging"}
 
     @property
     def upload_dir(self) -> Path:

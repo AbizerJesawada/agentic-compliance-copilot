@@ -1,41 +1,37 @@
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000";
 
-type StoredUser = {
-  username: string;
-  role: string;
-};
+import { getSessionRevision, setStoredUser } from "./session";
+export { getStoredUser } from "./session";
 
-export function getStoredUser(): StoredUser | null {
-  if (typeof window === "undefined") {
-    return null;
-  }
+export type ApiRequestOptions = RequestInit & { timeoutMs?: number };
 
-  const storedUser = window.localStorage.getItem("cc_user");
-
-  if (!storedUser) {
-    return null;
-  }
-
-  try {
-    return JSON.parse(storedUser) as StoredUser;
-  } catch {
-    return null;
-  }
+// Reverse proxies may expose the API under /api. Session handling must compare
+// resource paths, not the deployment prefix (otherwise /me can redirect itself).
+export function apiResourcePath(url: string, base = API_BASE_URL): string {
+  const root = new URL(base);
+  const resolved = new URL(url, root);
+  const prefix = root.pathname.replace(/\/+$/, "");
+  return resolved.origin === root.origin && prefix
+    && (resolved.pathname === prefix || resolved.pathname.startsWith(`${prefix}/`))
+    ? resolved.pathname.slice(prefix.length) || "/"
+    : resolved.pathname;
 }
 
-export async function apiFetch(url: string, options?: RequestInit): Promise<Response> {
-  const headers = new Headers(options?.headers);
-  const isLogin = url === `${API_BASE_URL}/documents/auth/login`;
-  if (!isLogin && typeof window !== "undefined") {
-    const token = localStorage.getItem("cc_token");
-    if (token) headers.set("Authorization", `Bearer ${token}`);
-  }
-  const response = await fetch(url, { ...options, headers });
-  if (response.status === 401 && !isLogin && typeof window !== "undefined") {
-    localStorage.removeItem("cc_token");
-    localStorage.removeItem("cc_user");
-    if (window.location.pathname !== "/login") window.location.replace("/login");
+export async function apiFetch(url: string, options: ApiRequestOptions = {}): Promise<Response> {
+  const sessionRevision = getSessionRevision();
+  const { timeoutMs = 120_000, signal, ...init } = options;
+  const timeout = AbortSignal.timeout(timeoutMs);
+  const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
+  const headers = new Headers(init.headers);
+  // Browser sessions use HttpOnly cookies, never a JavaScript-readable bearer.
+  headers.delete("Authorization");
+  const response = await fetch(url, { ...init, headers, credentials: "include", signal: combined });
+  const path = apiResourcePath(url);
+  if (response.status === 401 && path !== "/documents/auth/login" && sessionRevision === getSessionRevision()) {
+    setStoredUser(null);
+    if (typeof window !== "undefined" && !["/documents/auth/me", "/documents/auth/logout", "/health", "/ready"].includes(path)
+      && window.location.pathname !== "/login") window.location.replace("/login");
   }
   return response;
 }
@@ -51,15 +47,14 @@ export async function downloadExport(url: string, filename: string): Promise<voi
   setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 }
 
-export async function request<T>(path: string, options?: RequestInit): Promise<T> {
-  const response = await apiFetch(`${API_BASE_URL}${path}`, {
-    headers: { "Content-Type": "application/json" },
-    ...options,
-  });
+export async function request<T>(path: string, options?: ApiRequestOptions): Promise<T> {
+  const headers = new Headers(options?.headers);
+  if (!(options?.body instanceof FormData) && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  const response = await apiFetch(`${API_BASE_URL}${path}`, { ...options, headers });
   if (!response.ok) {
     throw new Error(await errorDetail(response, `Request to ${path} failed.`));
   }
-  return response.json();
+  return response.status === 204 ? undefined as T : response.json();
 }
 
 export async function getPendingControls(status?: string, search?: string) {
@@ -94,14 +89,31 @@ export async function reviewControl(
   });
 }
 
-export async function login(username: string, password: string) {
-  return request<{ token: string; user: { username: string; role: string } }>(
+export async function login(username: string, password: string, signal?: AbortSignal) {
+  setStoredUser(null);
+  const result = await request<{ user: { username: string; role: string } }>(
     "/documents/auth/login",
     {
       method: "POST",
       body: JSON.stringify({ username, password }),
+      signal,
     }
   );
+  signal?.throwIfAborted();
+  setStoredUser(result.user);
+  return { user: result.user };
+}
+
+export async function logout() {
+  setStoredUser(null);
+  try { await request("/documents/auth/logout", { method: "POST" }); }
+  finally { setStoredUser(null); }
+}
+
+export async function restoreSession(signal?: AbortSignal) {
+  const revision = getSessionRevision();
+  const result = await request<{ user: unknown }>("/documents/auth/me", { signal });
+  if (!signal?.aborted && revision === getSessionRevision()) setStoredUser(result.user);
 }
 
 export async function getDashboardStats() {
@@ -130,7 +142,11 @@ export async function getAuditLog(limit = 100) {
 }
 
 export async function compareDocuments(documentAId: string, documentBId: string) {
-  return request<{ conflicts: Conflict[]; document_a: string; document_b: string }>(
+  return request<{
+    conflicts: Conflict[]; document_a: string; document_b: string;
+    assessment_status: "completed" | "insufficient_evidence" | "rejected_evidence";
+    rejected_count: number;
+  }>(
     "/documents/compare",
     {
       method: "POST",
@@ -166,22 +182,22 @@ export function exportRiskReportUrl(format: "csv" | "pdf") {
   return `${API_BASE_URL}/documents/export/risk-report?format=${format}`;
 }
 
-export async function getHealth(): Promise<{
+export async function getHealth(signal?: AbortSignal): Promise<{
   status: string;
   service: string;
   version: string;
 }> {
-  const response = await fetch(`${API_BASE_URL}/health`, { cache: "no-store" });
+  const response = await apiFetch(`${API_BASE_URL}/health`, { cache: "no-store", signal, timeoutMs: 10_000 });
   if (!response.ok) throw new Error("Backend health check failed.");
   return response.json();
 }
 
-export async function getReadiness(): Promise<{
+export async function getReadiness(signal?: AbortSignal): Promise<{
   status: string;
   environment: string;
   checked: Record<string, boolean>;
 }> {
-  const response = await fetch(`${API_BASE_URL}/ready`, { cache: "no-store" });
+  const response = await apiFetch(`${API_BASE_URL}/ready`, { cache: "no-store", signal, timeoutMs: 10_000 });
   if (!response.ok) throw new Error("Backend is not ready.");
   return response.json();
 }
@@ -308,8 +324,8 @@ export function analyseObligations(documentIds: string[], useNli = false) {
   });
 }
 
-export function listObligationReports() {
-  return request<{ reports: ObligationReportRecord[] }>("/obligations");
+export function listObligationReports(signal?: AbortSignal) {
+  return request<{ reports: ObligationReportRecord[] }>("/obligations", { signal });
 }
 
 export function getObligationReport(id: string) {
@@ -370,6 +386,8 @@ export type AgentRun = {
       support: number;
       contradiction: number;
       score: number;
+      score_kind?: "heuristic_not_probability";
+      verified_passages?: number;
     };
     evidence: {
       id?: string;
@@ -388,27 +406,30 @@ export type AgentRun = {
   };
 };
 
-export function investigate(goal: string, compare = true, maxSteps = 8) {
+export function investigate(goal: string, compare = false, maxSteps = 8, signal?: AbortSignal) {
   return request<AgentRun>("/agent/investigate", {
     method: "POST",
     body: JSON.stringify({ goal, compare, max_steps: maxSteps }),
+    signal,
   });
 }
 
-export function listAgentRuns() {
-  return request<{ runs: AgentRun[] }>("/agent/runs");
+export function listAgentRuns(signal?: AbortSignal) {
+  return request<{ runs: AgentRun[] }>("/agent/runs", { signal });
 }
 
-export function getAgentRun(id: string) {
-  return request<AgentRun>(`/agent/runs/${id}`);
+export function getAgentRun(id: string, signal?: AbortSignal) {
+  return request<AgentRun>(`/agent/runs/${id}`, { signal });
 }
 
 export function reviewAgentRun(
   id: string,
   decision: "accepted" | "changes_requested",
   note: string,
+  signal?: AbortSignal,
 ) {
   return request<AgentRun>(`/agent/runs/${id}/review`, {
+    signal,
     method: "POST",
     body: JSON.stringify({ decision, note }),
   });

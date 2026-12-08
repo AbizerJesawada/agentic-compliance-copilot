@@ -1,7 +1,10 @@
 "use client";
 
+import { useLatestRequest } from "@/lib/use-latest-request";
+import { useSessionUser } from "@/lib/use-session";
+
 import { useEffect, useState } from "react";
-import { API_BASE_URL, apiFetch, getStoredUser, request } from "@/lib/api";
+import { API_BASE_URL, apiFetch, request } from "@/lib/api";
 import {
   Eye,
   LoaderCircle,
@@ -26,6 +29,7 @@ type Document = {
 };
 
 export default function DocumentsPage() {
+  const user = useSessionUser();
   const [documents, setDocuments] = useState<Document[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -35,20 +39,21 @@ export default function DocumentsPage() {
   const [retrying, setRetrying] = useState<string | null>(null);
   const { toasts, pushToast, dismissToast } = useToasts();
 
-  async function loadDocuments() {
+  async function loadDocuments(signal?: AbortSignal) {
     try {
-      const response = await apiFetch(`${API_BASE_URL}/documents`);
+      const response = await apiFetch(`${API_BASE_URL}/documents`, { signal });
       if (!response.ok) throw new Error("Could not load documents.");
       const data: { documents: Document[] } = await response.json();
-      setDocuments(data.documents ?? []);
+      if (!signal?.aborted) setDocuments(data.documents ?? []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load documents.");
-    } finally { setIsLoading(false); }
+      if (!signal?.aborted) setError(err instanceof Error ? err.message : "Failed to load documents.");
+    } finally { if (!signal?.aborted) setIsLoading(false); }
   }
 
   useEffect(() => {
-    const timer = window.setTimeout(() => void loadDocuments(), 0);
-    return () => window.clearTimeout(timer);
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => void loadDocuments(controller.signal), 0);
+    return () => { controller.abort(); window.clearTimeout(timer); };
   }, []);
 
   async function deleteDocument(docId: string) {
@@ -80,23 +85,33 @@ export default function DocumentsPage() {
     }
   }
 
+  const previewRequest = useLatestRequest();
+  function closePreview() {
+    previewRequest.cancel();
+    setPreviewDocument(null);
+    setPreviewContent("");
+    setIsPreviewLoading(false);
+  }
+
   async function openPreview(doc: Document) {
+    const signal = previewRequest.start();
     setPreviewDocument(doc);
     setPreviewContent("");
     setIsPreviewLoading(true);
     try {
       const response = await apiFetch(
-        `${API_BASE_URL}/documents/${doc.id}/content`
+        `${API_BASE_URL}/documents/${encodeURIComponent(doc.id)}/content`, { signal }
       );
       if (!response.ok) throw new Error("Could not load document content.");
       const data: { content: string } = await response.json();
-      setPreviewContent(data.content);
+      if (!signal.aborted) setPreviewContent(data.content);
     } catch (err) {
+      if (signal.aborted) return;
       setPreviewContent(
         err instanceof Error ? err.message : "Failed to load preview."
       );
     } finally {
-      setIsPreviewLoading(false);
+      if (!signal.aborted) setIsPreviewLoading(false);
     }
   }
 
@@ -122,13 +137,13 @@ export default function DocumentsPage() {
       </div>
 
       {isLoading && (
-        <div className="mt-10 flex items-center justify-center gap-2 text-sm text-zinc-400">
+        <div role="status" className="mt-10 flex items-center justify-center gap-2 text-sm text-zinc-400">
           <LoaderCircle className="animate-spin" size={18} /> Loading documents...
         </div>
       )}
 
       {error && (
-        <div className="mt-6 flex items-start gap-3 rounded-md border border-rose-800 bg-rose-950/50 p-4 text-sm text-rose-300">
+        <div role="alert" className="mt-6 flex items-start gap-3 rounded-md border border-rose-800 bg-rose-950/50 p-4 text-sm text-rose-300">
           <AlertCircle size={18} className="mt-0.5 shrink-0" />
           <p>{error}</p>
         </div>
@@ -161,7 +176,7 @@ export default function DocumentsPage() {
                 </div>
               </div>
               <div className="flex items-center gap-1">
-                {doc.status === "uploaded" && (doc.owner === getStoredUser()?.username || getStoredUser()?.role === "admin") && (
+                {doc.status === "uploaded" && (doc.owner === user?.username || user?.role === "admin") && (
                   <button type="button" disabled={retrying !== null} onClick={() => void retryIndex(doc.id)}
                     className="rounded p-2 text-xs text-teal-300 hover:bg-zinc-800 disabled:opacity-50">
                     {retrying === doc.id ? "Indexing…" : "Retry indexing"}
@@ -192,7 +207,7 @@ export default function DocumentsPage() {
       {previewDocument && (
         <div
           className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-6"
-          onClick={() => setPreviewDocument(null)}
+          onClick={closePreview}
         >
           <div
             className="flex max-h-[85vh] w-full max-w-3xl flex-col rounded-lg border border-zinc-700 bg-zinc-900"
@@ -209,7 +224,8 @@ export default function DocumentsPage() {
               </div>
               <button
                 type="button"
-                onClick={() => setPreviewDocument(null)}
+                aria-label="Close preview"
+                onClick={closePreview}
                 className="ml-4 rounded p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
               >
                 <X size={18} />

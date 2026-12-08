@@ -17,8 +17,8 @@ export function HealthStatus() {
   const check = useCallback(async (signal?: AbortSignal) => {
     try {
       const [health, ready] = await Promise.all([
-        getHealth(),
-        getReadiness().catch(() => null),
+        getHealth(signal),
+        getReadiness(signal).catch(() => null),
       ]);
       if (signal?.aborted) return;
       if (!ready) {

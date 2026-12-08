@@ -1,7 +1,7 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from app.api.access import CurrentUser
+from app.api.access import CurrentUser, limit_workflow
 from app.services.control_discovery import run_control_discovery
 from app.services.rag_graph import run_rag_graph
 from app.services.risk_graph import run_risk_graph
@@ -26,16 +26,16 @@ router = APIRouter(prefix="/documents", tags=["Assistant"])
 class AssistantQueryRequest(BaseModel):
     query: str = Field(max_length=8_000)
     top_k: int = Field(default=5, ge=1, le=50)
-    session_id: str | None = None
+    session_id: str | None = Field(default=None, max_length=100)
 
 class AnswerFeedbackRequest(BaseModel):
-    session_id: str | None = None
-    query: str
+    session_id: str | None = Field(default=None, max_length=100)
+    query: str = Field(min_length=1, max_length=8000)
     helpful: bool
-    comment: str | None = None
+    comment: str | None = Field(default=None, max_length=4000)
 
 
-@router.post("/assistant/query")
+@router.post("/assistant/query", dependencies=[Depends(limit_workflow("assistant", 30))])
 def assistant_query(request: AssistantQueryRequest, user: CurrentUser):
     if not request.query.strip():
         raise HTTPException(
@@ -88,9 +88,7 @@ def assistant_query(request: AssistantQueryRequest, user: CurrentUser):
         )
         result["query"] = request.query
         save_risk_report(result, user["username"])
-        assistant_message = result.get("risk_summary") or (
-            "Compliance risk analysis completed."
-        )
+        assistant_message = result["assessment_message"]
 
     else:
         result = run_control_discovery(
@@ -99,19 +97,7 @@ def assistant_query(request: AssistantQueryRequest, user: CurrentUser):
             top_k=request.top_k,
         )
 
-        control_names = [
-            control["control_name"]
-            for control in result["additional_controls"]
-        ]
-
-        assistant_message = (
-            "Additional controls discovered: "
-            + ", ".join(control_names)
-            if control_names
-            else "No additional controls were discovered."
-        )
-        if result["discovery_error"]:
-            assistant_message = result["discovery_error"]
+        assistant_message = result["assessment_message"]
 
     if request.session_id:
         save_conversation_turn(

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useLatestRequest } from "@/lib/use-latest-request";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import ChatSidebar from "@/components/ChatSidebar";
 import ChatMessages from "@/components/ChatMessages";
 import ChatInput from "@/components/ChatInput";
@@ -48,13 +49,17 @@ function getAssistantContent(response: AssistantResponse) {
     return result.answer;
   }
 
+  if (result.assessment_message) {
+    return result.assessment_message;
+  }
+
   if (result.risk_summary) {
     return result.risk_summary;
   }
 
   if (result.additional_controls) {
     if (result.additional_controls.length === 0) {
-      return "No additional compliance controls were discovered.";
+      return "No verified controls returned. Assessment status was not provided.";
     }
 
     return result.additional_controls
@@ -94,13 +99,17 @@ export default function Home() {
     setSessionId(createSessionId());
   }, []);
 
-  async function loadConversationSessions() {
+  const conversationRequest = useLatestRequest();
+  const feedbackRequest = useLatestRequest();
+  const { start: startHistoryRequest } = useLatestRequest();
+  const loadConversationSessions = useCallback(async () => {
+    const signal = startHistoryRequest();
     setIsHistoryLoading(true);
     setHistoryError("");
 
     try {
       const response = await apiFetch(
-        `${API_BASE_URL}/documents/assistant/sessions`
+        `${API_BASE_URL}/documents/assistant/sessions`, { signal }
       );
 
       if (!response.ok) {
@@ -110,21 +119,22 @@ export default function Home() {
       const data: { sessions: ConversationSession[] } =
         await response.json();
 
-      setConversationSessions(data.sessions);
+      if (!signal.aborted) setConversationSessions(data.sessions);
     } catch (error) {
+      if (signal.aborted) return;
       setHistoryError(
         error instanceof Error
           ? error.message
           : "Could not load conversation history."
       );
     } finally {
-      setIsHistoryLoading(false);
+      if (!signal.aborted) setIsHistoryLoading(false);
     }
-  }
+  }, [startHistoryRequest]);
 
   useEffect(() => {
     void loadConversationSessions();
-  }, []);
+  }, [loadConversationSessions]);
 
   const activeResponse = useMemo(() => {
     const assistantMessages = messages.filter(
@@ -137,13 +147,16 @@ export default function Home() {
   async function openConversation(
     sessionToOpen: ConversationSession
   ) {
+    const signal = conversationRequest.start();
+    feedbackRequest.cancel();
+    setIsLoading(false);
     setOpeningSessionId(sessionToOpen.session_id);
     setHistoryError("");
     setFeedbackStatus("");
 
     try {
       const response = await apiFetch(
-        `${API_BASE_URL}/documents/assistant/sessions/${sessionToOpen.session_id}`
+        `${API_BASE_URL}/documents/assistant/sessions/${encodeURIComponent(sessionToOpen.session_id)}`, { signal }
       );
 
       if (!response.ok) {
@@ -155,6 +168,7 @@ export default function Home() {
         messages: StoredConversationMessage[];
       } = await response.json();
 
+      if (signal.aborted) return;
       setSessionId(data.session_id);
 
       setMessages(
@@ -165,17 +179,23 @@ export default function Home() {
         }))
       );
     } catch (error) {
+      if (signal.aborted) return;
       setHistoryError(
         error instanceof Error
           ? error.message
           : "Could not open this conversation."
       );
     } finally {
-      setOpeningSessionId("");
+      if (!signal.aborted) setOpeningSessionId("");
     }
   }
 
   function startNewChat() {
+    conversationRequest.cancel();
+    feedbackRequest.cancel();
+    setOpeningSessionId("");
+    setHistoryError("");
+    setIsLoading(false);
     setSessionId(createSessionId());
     setFeedbackStatus("");
 
@@ -190,6 +210,9 @@ export default function Home() {
   }
 
   async function submitMessage(query: string) {
+    if (!sessionId || openingSessionId || isLoading) return;
+    const signal = conversationRequest.start();
+    feedbackRequest.cancel();
     setFeedbackStatus("");
     setIsLoading(true);
 
@@ -206,6 +229,7 @@ export default function Home() {
       const response = await apiFetch(
         `${API_BASE_URL}/documents/assistant/query`,
         {
+          signal,
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -225,6 +249,7 @@ export default function Home() {
       }
 
       const data: AssistantResponse = await response.json();
+      if (signal.aborted) return;
 
       setMessages((previous) => [
         ...previous,
@@ -232,12 +257,13 @@ export default function Home() {
           id: createSessionId(),
           role: "assistant",
           content: getAssistantContent(data),
-          response: data,
+          response: { ...data, session_id: data.session_id ?? sessionId },
         },
       ]);
 
       void loadConversationSessions();
     } catch (error) {
+      if (signal.aborted) return;
       setMessages((previous) => [
         ...previous,
         {
@@ -250,27 +276,29 @@ export default function Home() {
         },
       ]);
     } finally {
-      setIsLoading(false);
+      if (!signal.aborted) setIsLoading(false);
     }
   }
 
   async function submitFeedback(helpful: boolean) {
-    if (!activeResponse) {
+    if (!activeResponse?.session_id || openingSessionId || isLoading) {
       return;
     }
 
+    const signal = feedbackRequest.start();
     setFeedbackStatus("Saving feedback...");
 
     try {
       const response = await apiFetch(
         `${API_BASE_URL}/documents/assistant/feedback`,
         {
+          signal,
           method: "POST",
           headers: {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            session_id: sessionId,
+            session_id: activeResponse.session_id,
             query: activeResponse.query,
             helpful,
           }),
@@ -281,11 +309,12 @@ export default function Home() {
         throw new Error("Feedback could not be saved.");
       }
 
+      if (signal.aborted) return;
       setFeedbackStatus(
         helpful ? "Marked as helpful." : "Marked for review."
       );
     } catch {
-      setFeedbackStatus("Feedback could not be saved.");
+      if (!signal.aborted) setFeedbackStatus("Feedback could not be saved.");
     }
   }
 
@@ -323,14 +352,15 @@ export default function Home() {
           />
 
           <ChatInput
+            key={sessionId}
             sessionId={sessionId}
-            isLoading={isLoading}
+            isLoading={isLoading || Boolean(openingSessionId)}
             onSubmit={submitMessage}
           />
         </section>
 
         <DetailsPanel
-          response={activeResponse}
+          response={isLoading || openingSessionId ? undefined : activeResponse}
           feedbackStatus={feedbackStatus}
           onFeedback={submitFeedback}
         />

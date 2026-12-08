@@ -11,9 +11,9 @@ type AssistantResult = {
   answer?: string;
   confidence?: string;
   sources?: Source[];
-  risk_level?: string;
-  risk_score?: number;
-  risk_summary?: string;
+  risk_level?: string | null;
+  risk_score?: number | null;
+  risk_summary?: string | null;
   additional_controls?: Array<{
     control_name: string;
     recommendation: string;

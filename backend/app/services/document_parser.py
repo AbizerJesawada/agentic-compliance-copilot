@@ -1,5 +1,4 @@
 from pathlib import Path
-import csv
 from zipfile import ZipFile
 
 from docx import Document
@@ -33,15 +32,9 @@ def extract_text_from_txt(file_path: Path) -> str:
 
 
 def extract_text_from_csv(file_path: Path) -> str:
-    rows = []
-
-    with file_path.open("r", encoding="utf-8", errors="ignore", newline="") as csv_file:
-        reader = csv.reader(csv_file)
-
-        for row in reader:
-            rows.append(" | ".join(row))
-
-    return "\n".join(rows)
+    # Keep CSV quoting and embedded line endings until the row chunker parses it.
+    with file_path.open("r", encoding="utf-8-sig", newline="") as csv_file:
+        return csv_file.read()
 
 
 def extract_text_from_pdf(file_path: Path) -> str:

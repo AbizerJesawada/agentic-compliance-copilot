@@ -33,12 +33,20 @@ See the [workflow diagram](workflow.md) for question answering and control revie
 - Next.js: Provides frontend user interface.
 - SQLite: Stores the document registry, private conversations and risk reports, and review state. A control decision and its audit entry commit together.
 - Local files: Store users, uploads, extracted text, chunks, and evaluation reports.
-- ChromaDB: Persists document embeddings for semantic search. Chroma and the optional LlamaIndex embedding model initialize on first use.
+- ChromaDB: Persists document embeddings for semantic search. The API and
+  document worker open the embedded Chroma client only while holding the shared
+  SQLite index lease, and close it before releasing the lease. This prevents a
+  process from using an in-memory index that predates another process's writes.
+  The embedding model remains cached separately.
 
 All document routes require a valid bearer token. Control decisions also
 require a reviewer or admin role. The policy corpus and control queue are
 shared in one trusted workspace. Conversations and new risk reports are
 private to accounts. Document deletion requires the uploader or an admin.
 Document deletion removes matching Chroma passages before removing files
-and invalidates the comparison index if it contains the document. Existing
-reports, audit records, and conversation history are retained.
+and invalidates the local comparison index. Other API processes verify cached
+source identities against the shared registry before returning passages. Deleting
+a middle version links its predecessor to its surviving successor; deleting the
+latest makes its predecessor current (searchable only if indexed). Removing the
+only version leaves no current document. Existing reports, audit records, and
+conversation history are retained.

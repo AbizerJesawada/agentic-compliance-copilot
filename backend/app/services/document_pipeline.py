@@ -8,6 +8,8 @@ strategy one place to evolve, and lets tests exercise chunking without HTTP.
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from pathlib import Path
 
 from app.services.text_chunker import (
@@ -83,10 +85,23 @@ def build_chunk_records(
     ]
 
 
-def write_chunks(path: Path, records: list[dict]) -> Path:
+def write_text_atomically(path: Path, text: str) -> Path:
+    """Readers see either the complete previous artifact or the complete new one."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        json.dumps(records, indent=2, ensure_ascii=False),
-        encoding="utf-8",
-    )
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", newline="", dir=path.parent,
+                                         prefix=f".{path.name}.", suffix=".tmp", delete=False) as output:
+            temporary = Path(output.name)
+            output.write(text)
+            output.flush()
+            os.fsync(output.fileno())
+        temporary.replace(path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
     return path
+
+
+def write_chunks(path: Path, records: list[dict]) -> Path:
+    return write_text_atomically(path, json.dumps(records, indent=2, ensure_ascii=False))

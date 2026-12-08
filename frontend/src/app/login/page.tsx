@@ -3,10 +3,12 @@
 import { useState, FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, LoaderCircle, Lock, ShieldCheck } from "lucide-react";
+import { useRequestController } from "@/lib/use-request-controller";
 import { login } from "@/lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
+  const task = useRequestController();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -14,24 +16,20 @@ export default function LoginPage() {
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    const signal = task.start();
     setIsLoading(true);
     setError("");
 
     try {
-      const result = await login(username.trim(), password);
-      localStorage.setItem("cc_token", result.token);
-      localStorage.setItem(
-        "cc_user",
-        JSON.stringify(result.user)
-      );
-      window.dispatchEvent(new Event("compliance-login"));
+      await login(username.trim(), password, signal);
       router.push("/");
     } catch (err) {
+      if (signal.aborted) return;
       setError(
         err instanceof Error ? err.message : "Login failed."
       );
     } finally {
-      setIsLoading(false);
+      if (!signal.aborted) setIsLoading(false);
     }
   }
 
@@ -51,11 +49,12 @@ export default function LoginPage() {
         </div>
 
         <form
+          aria-busy={isLoading}
           onSubmit={(e) => void handleSubmit(e)}
           className="space-y-4 rounded-lg border border-zinc-800 bg-zinc-900 p-6"
         >
           {error && (
-            <div className="flex items-start gap-2 rounded-md border border-rose-800 bg-rose-950/50 p-3 text-sm text-rose-300">
+            <div role="alert" className="flex items-start gap-2 rounded-md border border-rose-800 bg-rose-950/50 p-3 text-sm text-rose-300">
               <AlertCircle size={16} className="mt-0.5 shrink-0" />
               <p>{error}</p>
             </div>
@@ -70,6 +69,8 @@ export default function LoginPage() {
             </label>
             <input
               id="username"
+              required
+              maxLength={200}
               type="text"
               autoComplete="username"
               value={username}
@@ -88,6 +89,7 @@ export default function LoginPage() {
             </label>
             <input
               id="password"
+              required
               type="password"
               autoComplete="current-password"
               value={password}

@@ -30,7 +30,7 @@ class InvestigateRequest(BaseModel):
     goal: str = Field(min_length=3, max_length=2000)
     top_k: int = Field(default=6, ge=1, le=20)
     max_steps: int = Field(default=8, ge=1, le=20)
-    compare: bool = True
+    compare: bool = False
 
 
 class ReviewRequest(BaseModel):

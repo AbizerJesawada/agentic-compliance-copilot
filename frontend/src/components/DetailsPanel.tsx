@@ -13,9 +13,11 @@ export type AssistantResult = {
   answer?: string;
   confidence?: string;
   sources?: Source[];
-  risk_level?: string;
-  risk_score?: number;
-  risk_summary?: string;
+  assessment_status?: string;
+  assessment_message?: string;
+  risk_level?: string | null;
+  risk_score?: number | null;
+  risk_summary?: string | null;
   execution?: {
     retrieved_passages: number;
     outcome: string;
@@ -85,11 +87,15 @@ export default function DetailsPanel({ response, feedbackStatus, onFeedback }: D
               </section>
             )}
 
-            {response.result.risk_level && (
+            {response.result.assessment_status && (
+              <p className="text-sm text-zinc-300">Assessment: {formatWorkflow(response.result.assessment_status)}</p>
+            )}
+
+            {response.result.risk_score !== undefined && (
               <section>
                 <p className="text-xs font-medium text-zinc-500">RISK RESULT</p>
                 <p className="mt-2 text-sm font-medium capitalize text-amber-300">
-                  {response.result.risk_level} risk
+                  {response.result.risk_level ? `${response.result.risk_level} risk` : "Risk not assessed"}
                 </p>
                 <p className="mt-1 text-xs text-zinc-400">
                   Score: {response.result.risk_score ?? "N/A"}

@@ -1,5 +1,9 @@
 "use client";
 
+import Link from "next/link";
+import { useRequestController } from "@/lib/use-request-controller";
+import { useSessionUser } from "@/lib/use-session";
+
 import { useEffect, useState, type FormEvent } from "react";
 import {
   ArrowRight,
@@ -15,7 +19,6 @@ import {
 import {
   agentExportUrl,
   getAgentRun,
-  getStoredUser,
   investigate,
   listAgentRuns,
   reviewAgentRun,
@@ -74,7 +77,10 @@ function Metric({ label, value, danger }: { label: string; value: number; danger
 }
 
 export default function AgentPage() {
+  const user = useSessionUser();
+  const task = useRequestController();
   const [goal, setGoal] = useState("");
+  const [compareBaseline, setCompareBaseline] = useState(false);
   const [maxSteps, setMaxSteps] = useState(8);
   const [runs, setRuns] = useState<AgentRun[]>([]);
   const [run, setRun] = useState<AgentRun | null>(null);
@@ -83,12 +89,12 @@ export default function AgentPage() {
   const [error, setError] = useState("");
   const [decision, setDecision] = useState<"accepted" | "changes_requested">("accepted");
   const [note, setNote] = useState("");
-  const canReview = ["reviewer", "admin"].includes(getStoredUser()?.role ?? "");
+  const canReview = ["reviewer", "admin"].includes(user?.role ?? "");
   const result = run?.result;
 
   useEffect(() => {
     const controller = new AbortController();
-    listAgentRuns()
+    listAgentRuns(controller.signal)
       .then((data) => {
         if (!controller.signal.aborted) setRuns(data.runs);
       })
@@ -102,47 +108,57 @@ export default function AgentPage() {
   }, []);
 
   async function start(event: FormEvent) {
+    const signal = task.start();
     event.preventDefault();
     setBusy(true);
     setError("");
     try {
-      const created = await investigate(goal.trim(), true, maxSteps);
+      const created = await investigate(goal.trim(), compareBaseline, maxSteps, signal);
+      if (signal.aborted) return;
       setRun(created);
       setRuns((items) => [created, ...items].slice(0, 50));
       setNote("");
     } catch (failure) {
+      if (signal.aborted) return;
       setError(failure instanceof Error ? failure.message : "The agent run failed.");
     } finally {
-      setBusy(false);
+      if (!signal.aborted) setBusy(false);
     }
   }
 
   async function open(id: string) {
+    const signal = task.start();
     setBusy(true);
     setError("");
     try {
-      setRun(await getAgentRun(id));
+      const selected = await getAgentRun(id, signal);
+      if (signal.aborted) return;
+      setRun(selected);
       setNote("");
     } catch (failure) {
+      if (signal.aborted) return;
       setError(failure instanceof Error ? failure.message : "Could not open the run.");
     } finally {
-      setBusy(false);
+      if (!signal.aborted) setBusy(false);
     }
   }
 
   async function submitReview(event: FormEvent) {
+    const signal = task.start();
     event.preventDefault();
     if (!run) return;
     setBusy(true);
     setError("");
     try {
-      const updated = await reviewAgentRun(run.id, decision, note.trim());
+      const updated = await reviewAgentRun(run.id, decision, note.trim(), signal);
+      if (signal.aborted) return;
       setRun(updated);
       setRuns((items) => items.map((item) => (item.id === updated.id ? updated : item)));
     } catch (failure) {
+      if (signal.aborted) return;
       setError(failure instanceof Error ? failure.message : "Review could not be saved.");
     } finally {
-      setBusy(false);
+      if (!signal.aborted) setBusy(false);
     }
   }
 
@@ -161,6 +177,9 @@ export default function AgentPage() {
         }
       />
 
+      <p className={muted}>Use this agent for adaptive, corpus-wide exploration. For selected documents, dated evidence and a review-period decision, use <Link className="text-teal-300 underline" href="/investigations">Evidence investigations</Link>.</p>
+      {busy && <button type="button" className={buttonGhost} onClick={() => { task.cancel(); setBusy(false); }}>Cancel waiting</button>}
+      {busy && <p role="status" className={muted}>Waiting for the agent. Cancelling stops this request; server work may already have been saved. Check recent runs before retrying.</p>}
       {error && <ErrorBanner>{error}</ErrorBanner>}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(280px,1fr)_minmax(0,2.2fr)]">
@@ -192,6 +211,10 @@ export default function AgentPage() {
                   onChange={(event) => setMaxSteps(Number(event.target.value))}
                 />
               </Field>
+              <label className="flex items-start gap-2 text-sm text-zinc-400">
+                <input type="checkbox" checked={compareBaseline} onChange={(event) => setCompareBaseline(event.target.checked)} />
+                Compare with single-shot baseline (extra tool calls)
+              </label>
               <button className={buttonPrimary + " w-full"} disabled={busy || goal.trim().length < 3}>
                 {busy ? (
                   <>
@@ -275,7 +298,7 @@ export default function AgentPage() {
                 </div>
 
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  <Metric label="Overall sufficiency" value={result.sufficiency.score} />
+                  <Metric label="Heuristic sufficiency (not probability)" value={result.sufficiency.score} />
                   <Metric label="Goal term coverage" value={result.sufficiency.coverage} />
                   <Metric label="Source diversity" value={result.sufficiency.source_diversity} />
                   <Metric label="Support" value={result.sufficiency.support} />
@@ -286,7 +309,7 @@ export default function AgentPage() {
                   />
                   <div className="text-xs text-zinc-500">
                     <p>{run.steps} tool calls · {Math.round(run.elapsed_ms)} ms</p>
-                    <p>{result.evidence.length} unique passages</p>
+                    <p>{result.evidence.length} unique passages · {result.sufficiency.verified_passages ?? "unknown"} verified</p>
                   </div>
                 </div>
               </Card>

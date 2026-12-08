@@ -52,9 +52,9 @@ def compare_documents(
     document_b: str,
     document_a_name: str = "Document A",
     document_b_name: str = "Document B",
-) -> list[dict]:
+) -> dict:
     if not document_a.strip() or not document_b.strip():
-        return []
+        return {"assessment_status": "insufficient_evidence", "conflicts": [], "rejected_count": 0}
 
     validate_model_input(document_a, document_b, document_a_name, document_b_name)
     chain = COMPARE_PROMPT | get_llm() | StrOutputParser()
@@ -71,4 +71,9 @@ def compare_documents(
 
     conflicts = parse_json_array(response, "comparison")
 
-    return verified_comparisons(conflicts, document_a, document_b)
+    verified = verified_comparisons(conflicts, document_a, document_b)
+    return {
+        "assessment_status": "rejected_evidence" if conflicts and not verified else "completed",
+        "conflicts": verified,
+        "rejected_count": len(conflicts) - len(verified),
+    }

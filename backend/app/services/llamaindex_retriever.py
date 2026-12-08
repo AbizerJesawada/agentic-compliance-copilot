@@ -5,6 +5,7 @@ from pathlib import Path
 from llama_index.core import Document, VectorStoreIndex
 from llama_index.embeddings.huggingface import HuggingFaceEmbedding
 
+from app.services.document_registry import retrieval_documents
 from app.services.vector_store import INDEX_WRITE_LOCK
 
 
@@ -16,7 +17,9 @@ def get_embedding_model() -> HuggingFaceEmbedding:
 
 llamaindex_index: VectorStoreIndex | None = None
 indexed_chunks_path: str | None = None
-indexed_sources: set[Path] = set()
+# Snapshot source identities, not just filenames: a later registration at a
+# reused path must never authorize nodes cached for an earlier version.
+indexed_sources: dict[Path, str] = {}
 
 
 def load_documents_from_chunks(chunks_path: Path) -> list[Document]:
@@ -60,7 +63,11 @@ def _index_chunks_with_llamaindex(chunks_path: Path) -> dict:
     global indexed_chunks_path
     global indexed_sources
 
+    current = {Path(row['extracted_text_path']).resolve(): row['id'] for row in retrieval_documents()}
     documents = load_documents_from_chunks(chunks_path)
+    sources = {Path(doc.metadata['source_path']).resolve() for doc in documents}
+    if not sources or not sources.issubset(current):
+        raise ValueError("The comparison index requires current, indexed document sources.")
 
     llamaindex_index = VectorStoreIndex.from_documents(
         documents,
@@ -68,7 +75,7 @@ def _index_chunks_with_llamaindex(chunks_path: Path) -> dict:
     )
 
     indexed_chunks_path = str(chunks_path)
-    indexed_sources = {Path(doc.metadata["source_path"]).resolve() for doc in documents}
+    indexed_sources = {source: current[source] for source in sources}
 
     return {
         "message": "Chunks indexed with LlamaIndex successfully",
@@ -83,7 +90,7 @@ def invalidate_document_index(source: Path) -> None:
     if source.resolve() in indexed_sources:
         llamaindex_index = None
         indexed_chunks_path = None
-        indexed_sources = set()
+        indexed_sources = {}
 
 
 def search_with_llamaindex(
@@ -96,6 +103,7 @@ def search_with_llamaindex(
     with INDEX_WRITE_LOCK:
         index = llamaindex_index
         chunks_path = indexed_chunks_path
+        source_ids = indexed_sources
     if index is None:
         raise ValueError(
             "No LlamaIndex index exists. Index a chunks file first."
@@ -106,11 +114,18 @@ def search_with_llamaindex(
     )
     retrieved_nodes = retriever.retrieve(query)
 
+    # Recheck the shared registry after inference, before emitting cached text.
+    # Other API processes/workers cannot invalidate this process's Python heap.
+    eligible = {
+        source for row in retrieval_documents()
+        if (source := Path(row['extracted_text_path']).resolve()) in source_ids
+        and source_ids[source] == row['id']
+    }
     matches = []
-
     for result in retrieved_nodes:
         node = result.node
-
+        if Path(node.metadata['source_path']).resolve() not in eligible:
+            continue
         matches.append(
             {
                 "text": node.get_content(),

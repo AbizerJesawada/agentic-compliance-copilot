@@ -16,8 +16,9 @@ class RiskGraphState(TypedDict):
     query: str
     top_k: int
     matches: list[dict]
-    risk_level: str
-    risk_score: int
+    assessment_status: str
+    risk_level: str | None
+    risk_score: int | None
     signals_found: list[str]
     evidence: list[dict]
     recommendations: list[str]
@@ -125,8 +126,9 @@ def run_risk_graph(query: str, top_k: int = 5) -> dict:
         "query": query,
         "top_k": top_k,
         "matches": [],
-        "risk_level": "low",
-        "risk_score": 0,
+        "assessment_status": "insufficient_evidence",
+        "risk_level": None,
+        "risk_score": None,
         "signals_found": [],
         "evidence": [],
         "recommendations": [],
@@ -136,7 +138,18 @@ def run_risk_graph(query: str, top_k: int = 5) -> dict:
 
     final_state = risk_graph.invoke(initial_state)
 
+    status = final_state["assessment_status"]
+    if status == "insufficient_evidence":
+        message = "No passages were retrieved. Risk could not be assessed; no score was assigned."
+    elif final_state["signals_found"] and not (final_state["risk_summary"] or "").strip():
+        # The deterministic score remains valid even if the optional summary failed.
+        status = "provider_error"
+        message = f"Risk score: {final_state['risk_score']}. The summary provider failed."
+    else:
+        message = final_state["risk_summary"] or "No configured risk signals were found in the retrieved passages. Score: 0."
     return {
+        "assessment_status": status,
+        "assessment_message": message,
         "query": final_state["query"],
         "retrieved_chunk_count": len(final_state["matches"]),
         "risk_level": final_state["risk_level"],

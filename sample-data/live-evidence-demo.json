@@ -1,0 +1,21 @@
+{
+  "repository": "example/demo",
+  "branch": "main",
+  "period_start": "2025-01-01T00:00:00Z",
+  "period_end": "2025-02-01T00:00:00Z",
+  "required_approvals": 2,
+  "fixture": {
+    "observed_at": "2025-02-02T00:00:00Z",
+    "coverage_complete": true,
+    "branch": {"required_approving_review_count": 2, "allow_force_pushes": false},
+    "pull_requests": [
+      {"number": 1, "author": "alice", "base_branch": "main", "merged_at": "2025-01-15T00:00:00Z", "reviews_complete": true,
+       "reviews": [
+         {"id": 10, "reviewer": "bob", "state": "APPROVED", "submitted_at": "2025-01-14T00:00:00Z"},
+         {"id": 11, "reviewer": "carol", "state": "APPROVED", "submitted_at": "2025-01-14T12:00:00Z"}
+       ]},
+      {"number": 2, "author": "alice", "base_branch": "main", "merged_at": "2025-01-20T00:00:00Z", "reviews_complete": true,
+       "reviews": [{"id": 12, "reviewer": "bob", "state": "CHANGES_REQUESTED", "submitted_at": "2025-01-19T00:00:00Z"}]}
+    ]
+  }
+}

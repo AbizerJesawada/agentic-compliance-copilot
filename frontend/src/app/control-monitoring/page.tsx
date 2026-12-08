@@ -1,8 +1,10 @@
 "use client";
 
+import { useSessionUser } from "@/lib/use-session";
+
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
-import { API_BASE_URL, downloadExport, getStoredUser, request } from "@/lib/api";
+import { API_BASE_URL, downloadExport, request } from "@/lib/api";
 
 const path = "/control-monitors";
 const field = "block w-full rounded border border-zinc-700 bg-zinc-950 p-2 text-sm";
@@ -20,6 +22,7 @@ type Monitor = {
 type Simulation = { baseline_id: string; effective_on: string; introduced: Monitor["evidence_signals"] };
 
 export default function ControlMonitoringPage() {
+  const user = useSessionUser();
   const [queue, setQueue] = useState<{ alerts: { monitor_id: string; kind: string; subject: string; control_name: string }[]; next_scan: string | null; consecutive_failures: number } | null>(null);
   const [monitors, setMonitors] = useState<Monitor[]>([]);
   const [simulations, setSimulations] = useState<Record<string, Simulation>>({});
@@ -29,25 +32,20 @@ export default function ControlMonitoringPage() {
   const [horizon, setHorizon] = useState(30);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [allowed, setAllowed] = useState<boolean | null>(null);
+  const allowed = user ? ["reviewer", "admin"].includes(user.role) : null;
 
   useEffect(() => {
-    const role = getStoredUser()?.role;
-    if (!role) {
-      window.location.replace("/login");
-      return;
-    }
-    const access = role === "reviewer" || role === "admin";
+    if (!allowed) return;
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
     let cancelled = false;
     Promise.resolve().then(async () => {
       if (cancelled) return;
-      setAllowed(access);
-      if (!access) return;
       const [rows, evidence, changes, alerts] = await Promise.all([
-        request<{ monitors: Monitor[] }>(path),
-        request<{ investigations: Investigation[] }>("/evidence-investigations"),
-        request<{ reports: Impact[] }>("/change-impact"),
-        request<NonNullable<typeof queue>>(path + "/alerts"),
+        request<{ monitors: Monitor[] }>(path, options),
+        request<{ investigations: Investigation[] }>("/evidence-investigations", options),
+        request<{ reports: Impact[] }>("/change-impact", options),
+        request<NonNullable<typeof queue>>(path + "/alerts", options),
       ]);
       if (cancelled) return;
       setMonitors(rows.monitors);
@@ -55,8 +53,8 @@ export default function ControlMonitoringPage() {
       setImpacts(changes.reports);
       setQueue(alerts);
     }).catch((failure: Error) => { if (!cancelled) setError(failure.message); });
-    return () => { cancelled = true; };
-  }, []);
+    return () => { cancelled = true; controller.abort(); };
+  }, [allowed]);
 
   async function refresh(nextOffset: number, nextHorizon = horizon) {
     const result = await request<{ monitors: Monitor[] }>(`${path}?offset=${nextOffset}&horizon_days=${nextHorizon}`);
@@ -91,7 +89,7 @@ export default function ControlMonitoringPage() {
         <p className="mt-1 text-sm text-zinc-400">Track evidence freshness and verify remediation with a follow-up investigation.</p>
       </header>
       {error && <p role="alert" className="rounded border border-rose-800 p-3 text-rose-200">{error}</p>}
-      {allowed === null ? <p>Checking access…</p> : !allowed ? <p>Reviewer access is required.</p> : <>
+      {allowed === null ? <p><Link className="text-teal-300 underline" href="/login">Sign in</Link> to check reviewer access. Your session is restored automatically when available.</p> : !allowed ? <p role="status">Reviewer access is required. Contact your administrator if your role has changed.</p> : <>
         <section className="space-y-2 rounded-xl border border-zinc-800 bg-zinc-900 p-4">
           <h2 className="font-semibold">Background alerts</h2>
           <button className={button} disabled={busy} onClick={() => void act(async () => {

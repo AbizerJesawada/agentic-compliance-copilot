@@ -1,0 +1,7 @@
+Synthetic Supplier Support Agreement (demonstration only)
+
+The supplier must respond to support requests within 4 elapsed hours of opening.
+The supplier must resolve support requests within 24 elapsed hours of opening.
+The supplier must deliver the agreed recovery report by 2026-12-01T17:00:00+00:00.
+
+These examples use UTC elapsed time, not business hours. They are fictional and do not establish real vendor performance.
