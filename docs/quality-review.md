@@ -1,5 +1,9 @@
 # Hardening review
 
+> Historical snapshot from the pre-December hardening review. It is retained for
+> continuity; see [implementation-progress](implementation-progress.md) for the
+> current verification record and scores.
+
 ## Scope and outcome
 
 - [x] Reviewed the prior findings and used the existing 15-category baseline.

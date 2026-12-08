@@ -1,0 +1,14 @@
+# Keep text files stable across Windows and POSIX checkouts.
+* text=auto eol=lf
+
+# Binary assets must never be line-ending converted.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.joblib binary
+*.pkl binary
+*.cbackup binary

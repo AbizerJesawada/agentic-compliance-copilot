@@ -1,5 +1,8 @@
 # Evidence review of the original 15 categories
 
+> Historical gap analysis from the original 113/150 baseline. See
+> [implementation-progress](implementation-progress.md) for the current record.
+
 The prior equal-weight assessment totals 113/150. It is an engineering
 judgment, with two categories already provisionally at 9. Neither of those
 has independent evidence sufficient to verify the overall target. This table
