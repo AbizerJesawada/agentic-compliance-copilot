@@ -1,6 +1,7 @@
 # Agentic Compliance Copilot
 
 [![Checks](https://github.com/AbizerJesawada/agentic-compliance-copilot/actions/workflows/checks.yml/badge.svg)](https://github.com/AbizerJesawada/agentic-compliance-copilot/actions/workflows/checks.yml)
+[![Docker runtime smoke](https://github.com/AbizerJesawada/agentic-compliance-copilot/actions/workflows/docker-smoke.yml/badge.svg)](https://github.com/AbizerJesawada/agentic-compliance-copilot/actions/workflows/docker-smoke.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 A private workspace for compliance evidence. Upload policies and contracts, ask
@@ -11,11 +12,13 @@ shows every step it took.
 **Stack:** Python 3.11 · FastAPI · SQLite (WAL) · Chroma · Next.js 16 · React 19 ·
 TypeScript · Tailwind · Docker Compose · Playwright
 
-**Verified locally:** 280 backend tests (261 unittest plus 19 retention/pytest),
+**Verified:** 280 backend tests (261 unittest plus 19 retention/pytest),
 20 frontend unit tests and 17 Chromium browser scenarios are green, with
-platform-dependent skips documented; a 9-check synthetic Docker Compose smoke
-covers the five assurance workflows. CI runs the backend, frontend and browser
-jobs on Ubuntu 24.04 for every push. Counts and reproduction commands are in
+platform-dependent skips documented. A 9-check synthetic Docker Compose smoke
+covers the five assurance workflows on local Docker Desktop and a clean
+GitHub-hosted Ubuntu 24.04 runner. CI runs the backend, frontend and browser
+jobs on Ubuntu 24.04 for every push; container-related changes also trigger the
+runtime smoke. Counts and reproduction commands are in
 [Evaluation](docs/evaluation.md); the scope boundary is in
 [pilot readiness](docs/pilot-readiness.md).
 
@@ -176,6 +179,8 @@ npx playwright install chromium
 $env:COMPLIANCE_REAL_BROWSER_TESTS="1"
 # Set COMPLIANCE_TEST_PYTHON to your backend venv Python if not on PATH.
 npm run test:e2e
+# Optional Docker runtime smoke (from repo root; requires a running engine)
+python -B backend/scripts/docker_assurance_smoke.py
 ```
 
 The research harnesses under `backend/research/` reproduce the retrieval and

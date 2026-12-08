@@ -118,7 +118,9 @@ from a disposable real FastAPI/Chromium HttpOnly-cookie login/logout scenario.
   backend, including cookie login/logout revocation, all five assurance tabs,
   public fragment handling and request races.
 - Docker assurance smoke: 9 checks passed on a fresh disposable Compose project
-  (API 2.1.0); its containers and volume were removed afterwards.
+  (API 2.1.0); its containers and volume were removed afterwards. The same
+  manual workflow passed 9/9 on a clean GitHub-hosted Ubuntu 24.04 runner
+  (run `48099138103`).
 - Local HTTPS pilot: passed scoped-CA verification, security headers, production
   docs suppression, secure cookies, Origin CSRF and logout.
 - Recovery rehearsal: 12 files in a 472,126-byte encrypted archive; wrong key
@@ -137,9 +139,10 @@ docker compose config --quiet
 ```
 
 A successful container build/runtime smoke still requires a running Docker
-engine; use the existing manual Docker runtime smoke workflow. No public HTTPS
-installation, real OCR deployment, load certification, independent legal review,
-or live Gemini/Ollama quality evaluation is claimed by these changes. Held-out
+engine; the manual `Docker runtime smoke` workflow runs it, including on a
+clean GitHub-hosted Ubuntu 24.04 runner. No public HTTPS installation, real OCR
+deployment, load certification, independent legal review, or live Gemini/Ollama
+quality evaluation is claimed by these changes. Held-out
 semantic/model quality and confidence calibration remain research work, not
 something more unit tests alone can establish. Python transitive dependencies
 remain resolved from pinned direct requirements rather than a universal lock.

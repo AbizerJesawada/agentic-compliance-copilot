@@ -121,11 +121,12 @@ abstains, and the outcome is recorded.
 ## Deployment
 
 Docker Compose runs the API, frontend, monitor worker and document worker against
-a shared single-host volume. Containers run as non-root UID 10001. TLS is
-terminated at a trusted reverse proxy; staging and production reject short or
-placeholder secrets, missing HTTPS origins and demo accounts. The validated
-target is a supervised local Docker pilot on synthetic data, not a multi-node or
-high-availability deployment.
+a shared single-host volume. Containers run as non-root UID 10001. A nine-check
+synthetic smoke passes on local Docker Desktop and a clean GitHub-hosted Ubuntu
+24.04 runner. TLS is terminated at a trusted reverse proxy; staging and
+production reject short or placeholder secrets, missing HTTPS origins and demo
+accounts. The validated target is a supervised local Docker pilot on synthetic
+data, not a multi-node or high-availability deployment.
 
 ## Known limits
 
@@ -133,8 +134,8 @@ high-availability deployment.
   but no unaffiliated annotators or representative real documents have been used.
 - No independent security or threat-model review has been performed.
 - Performance is measured, not optimised; retrieval scans candidates per query.
-- Linux-host ACL behaviour, other orchestrators and multi-node deployment are
-  unverified.
+- Deployment-specific host ACL behaviour, other orchestrators and multi-node
+  deployment are unverified.
 - Sensitive customer production requires the external gates in
   [pilot readiness](pilot-readiness.md).
 

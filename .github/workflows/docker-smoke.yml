@@ -2,6 +2,17 @@ name: Docker runtime smoke
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "docker-compose.yml"
+      - "backend/Dockerfile"
+      - "frontend/Dockerfile"
+      - "backend/requirements.txt"
+      - "frontend/package.json"
+      - "frontend/package-lock.json"
+      - "backend/scripts/docker_assurance_smoke.py"
+      - ".github/workflows/docker-smoke.yml"
 
 jobs:
   runtime:
