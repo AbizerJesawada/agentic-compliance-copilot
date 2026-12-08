@@ -156,6 +156,9 @@ frontend (Next.js)  ──HTTP──▶  FastAPI
 - LangGraph orchestrates the RAG and risk graphs; the evidence agent uses an
   explicit, inspectable policy loop instead of an opaque LLM planner.
 
+See [architecture](docs/architecture.md) for the component diagram, request
+paths, trust boundary and optional-model failure behaviour.
+
 ## Checks
 
 ```powershell
