@@ -48,6 +48,10 @@ Captured from the local app using only the bundled synthetic sample documents.
 
 ![Grounded answer with citation-enforced sources](docs/screenshots/assistant.png)
 
+![22-second synthetic-data walkthrough](docs/screenshots/demo.gif)
+
+*22-second walkthrough: grounded answer, typed obligations, assurance workspace and dashboard, captured from the local app with the bundled synthetic documents.*
+
 | Obligation graph and evidence tests | Evidence assurance workspace |
 |---|---|
 | ![Typed obligations and compiled evidence tests](docs/screenshots/obligations.png) | ![Evidence assurance workspace](docs/screenshots/assurance.png) |

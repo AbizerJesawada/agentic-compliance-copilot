@@ -104,6 +104,13 @@ Last updated: 2026-12-08
 | Backend lint | `backend/pyproject.toml` adds a focused Ruff E4/E7/E9/F gate; 18 unused imports, locals and dead assignments removed; CI installs Ruff from `requirements-dev.txt` and runs it before the suites | `ruff check app tests` clean; 261 unittest and 18 retention tests pass |
 | Vulnerability reporting | GitHub private vulnerability reporting enabled; `SECURITY.md` states the reporting channel, scope and the absence of an independent review | API state `enabled: true`; policy links checked |
 
+## Landed (round 7 — demo and responsive polish)
+
+| Area | Change | Verification |
+|---|---|---|
+| Walkthrough | `docs/screenshots/demo.gif`: 22-second screen capture of the grounded answer, obligations, assurance workspace and dashboard using only the bundled synthetic documents | 1.74 MB, 6 fps, no provider or customer data |
+| Navigation | The health pill is hidden below 1440 px because it collided with the desktop "More" menu at 1280 px; the chat header still shows health | 20 unit tests, ESLint and production build clean |
+
 ## Verified end-to-end
 
 Live uvicorn smoke test (`httpx`, temp data dir, two real accounts):
@@ -163,7 +170,7 @@ reach a target.
 | 11 | Documentation | 8 | 8 | Evaluation, obligations, agent, authentication, operations, architecture map and README. No manual production-like deployment walkthrough. |
 | 12 | Innovation | 8 | 9 | Typed obligation graph with verbatim edges, evidence-test compiler, contradiction provenance (primary record vs summary), learned reranker. Comparative agent evidence is mixed. |
 | 13 | Real-world usefulness | 9 | 9 | Obligations, evidence tests, review gates, exports, graph UI, held-out results. Still no practitioner task-completion or reviewer-agreement study. |
-| 14 | Portfolio relevance | 8 | 9 | 17-route frontend, README screenshots, demo data, official benchmark outputs, reproducible commands, honest limitations. Compose smoke passes on local Docker Desktop and Ubuntu 24.04 CI; no hosted demo. |
+| 14 | Portfolio relevance | 8 | 9 | 17-route frontend, README screenshots and a 22-second walkthrough, demo data, official benchmark outputs, reproducible commands, honest limitations. Compose smoke passes on local Docker Desktop and Ubuntu 24.04 CI; no hosted demo. |
 | 15 | Production readiness | 6 | 7 | Health/readiness, WAL, migrations, graceful degradation, security headers. Compose smoke passes locally and on Ubuntu 24.04 CI; recovery rehearsals pass; no monitored deploy or availability evidence. |
 | | **Total and mean** | **113/150, 7.5** | **123/150, 8.2** | Equal-weight average across the original 15 categories |
 

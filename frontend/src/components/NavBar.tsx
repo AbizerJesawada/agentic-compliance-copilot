@@ -189,7 +189,9 @@ export function NavBar() {
         </div>
 
         <div className="ml-auto hidden items-center gap-2 md:flex">
-          <HealthStatus />
+          <div className="hidden min-[1440px]:flex">
+            <HealthStatus />
+          </div>
           {user ? (
             <>
               <Link
