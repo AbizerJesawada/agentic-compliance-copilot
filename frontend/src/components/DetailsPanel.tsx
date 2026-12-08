@@ -5,6 +5,7 @@ import { FileText, ThumbsDown, ThumbsUp, CheckCircle2 } from "lucide-react";
 type Source = {
   chunk_id: string;
   source_path: string;
+  document_name?: string | null;
   chunk_index: number;
   distance: number;
 };
@@ -113,8 +114,10 @@ export default function DetailsPanel({ response, feedbackStatus, onFeedback }: D
                     <div key={source.chunk_id} className="flex gap-2 text-xs text-zinc-400">
                       <FileText className="mt-0.5 shrink-0 text-teal-300" size={15} />
                       <div className="min-w-0">
-                        <p className="truncate text-zinc-300">
-                          {source.source_path?.split(/[\\/]/).at(-1) ?? "Unknown source"}
+                        <p className="truncate text-zinc-300" title={source.document_name ?? source.source_path}>
+                          {source.document_name
+                            ?? source.source_path?.split(/[\\/]/).at(-1)
+                            ?? "Unknown source"}
                         </p>
                         <p className="mt-1">Chunk {source.chunk_index + 1}</p>
                       </div>

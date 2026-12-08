@@ -319,8 +319,8 @@ export default function Home() {
   }
 
   return (
-    <main className="min-h-screen bg-zinc-950 text-zinc-100">
-      <div className="grid min-h-screen lg:grid-cols-[250px_minmax(0,1fr)_300px]">
+    <main className="min-h-[calc(100vh-3.5rem)] bg-zinc-950 text-zinc-100 lg:h-[calc(100vh-3.5rem)] lg:min-h-0">
+      <div className="grid min-h-[calc(100vh-3.5rem)] lg:h-full lg:min-h-0 lg:grid-cols-[250px_minmax(0,1fr)_300px]">
         <ChatSidebar
           sessions={conversationSessions}
           sessionId={sessionId}

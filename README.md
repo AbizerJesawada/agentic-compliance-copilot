@@ -39,6 +39,20 @@ jobs on Ubuntu 24.04 for every push. Counts and reproduction commands are in
 Everything runs locally. Gemini is optional and only receives text when you
 enable a model-backed workflow.
 
+## Screenshots
+
+Captured from the local app using only the bundled synthetic sample documents.
+
+![Grounded answer with citation-enforced sources](docs/screenshots/assistant.png)
+
+| Obligation graph and evidence tests | Evidence assurance workspace |
+|---|---|
+| ![Typed obligations and compiled evidence tests](docs/screenshots/obligations.png) | ![Evidence assurance workspace](docs/screenshots/assurance.png) |
+
+| Workspace dashboard | Document library |
+|---|---|
+| ![Workspace dashboard](docs/screenshots/dashboard.png) | ![Document library](docs/screenshots/documents.png) |
+
 ## Run locally
 
 Use Python 3.11 and Node 24. From `backend` on Windows:
