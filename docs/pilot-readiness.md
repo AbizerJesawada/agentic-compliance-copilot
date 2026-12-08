@@ -13,20 +13,21 @@ recipient identity, deployment security or an organization's retention duties.
 
 ## What was verified
 
-On 5 December 2026 using Windows Docker Desktop/Linux containers:
+Recorded on 5 December 2026 and re-checked on 8 December 2026 using Windows
+Docker Desktop/Linux containers; counts and timings below are from the latest run:
 
 | Check | Observed outcome |
 |---|---|
 | Private TLS gateway | PASS: localhost:8443 only; scoped CA verification, Secure/HttpOnly/SameSite cookies, Origin CSRF, disabled production API docs, compatible headers. No machine CA installation or TLS verification bypass. |
 | Application network | PASS: application/worker/frontend ports unpublished; isolated app network; only the gateway also has ingress. Non-root long-lived services, read-only root filesystems, bounded resources. |
-| Encrypted recovery | PASS: 12 synthetic files, 472,076-byte AES-256-GCM archive; inspected authentic archive and rejected a different key. |
+| Encrypted recovery | PASS: 12 synthetic files, 472,126-byte AES-256-GCM archive; inspected authentic archive and rejected a different key. |
 | Restore isolation | PASS: original test volume retained while restoring a newly owned volume at the same logical `/workspace/data`; verified before publishing. |
 | Credential rollback safety | PASS: restored sessions invalidated and auditor grants revoked/audited; old cookie/bearer and public link failed even with the same application signing secret. |
 | Retention | PASS: explicit dry run, wrong confirmation rejected, matching plan applied/audited, expired synthetic excerpts tombstoned in current records and history, protected records retained. |
 | Post-restore functionality | PASS: existing accounts could sign in again; restored contract and CSV source files supported a real deterministic vendor evaluation. |
-| Measured rehearsal interval | 17.02 seconds from starting restore through retention checks, controlled restart and source-backed evaluation. This small-case observation is **not an RTO/SLA**. |
-| Backend isolated suite | 251 passed; five skips: three absent trained artifacts in the worktree, two unavailable Windows symlink-creation privileges. 54 subtests passed. |
-| Frontend regression | 20 unit tests, ESLint and TypeScript passed; 13 Chromium scenarios passed, including the real cookie-session test. The API transport now normalizes reverse-proxy prefixes for session handling. |
+| Measured rehearsal interval | 16.98 seconds from starting restore through retention checks, controlled restart and source-backed evaluation. This small-case observation is **not an RTO/SLA**. |
+| Backend isolated suite | 248 passed; one skip: Windows symlink-creation privilege unavailable. |
+| Frontend regression | 20 unit tests, ESLint and TypeScript passed; 17 Chromium scenarios passed, including the real cookie-session test. The API transport now normalizes reverse-proxy prefixes for session handling. |
 | Safety challenge suite | 28 authored synthetic cases; five initial false accepts exposed and fixed with conservative entity/scope/actor/temporal vetoes; zero remaining false accepts/rejects/errors on this suite. Real-world/provider accuracy remains not assessed. |
 
 The recovery report is generated under the script's private ignored state directory,

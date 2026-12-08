@@ -106,6 +106,25 @@ from a disposable real FastAPI/Chromium HttpOnly-cookie login/logout scenario.
 - Compose configuration validation passed. Docker runtime/build was not tested:
   the Docker Desktop Linux engine pipe was absent (daemon not running).
 
+### Re-verified (8 December 2026)
+
+- Backend: 248 passed, 1 skipped (Windows symlink-creation privilege unavailable).
+- Frontend: 20 unit tests passed; ESLint and production build clean (18 routes).
+- Chromium: 17 browser scenarios passed against a disposable real FastAPI
+  backend, including cookie login/logout revocation, all five assurance tabs,
+  public fragment handling and request races.
+- Docker assurance smoke: 9 checks passed on a fresh disposable Compose project
+  (API 2.1.0); its containers and volume were removed afterwards.
+- Local HTTPS pilot: passed scoped-CA verification, security headers, production
+  docs suppression, secure cookies, Origin CSRF and logout.
+- Recovery rehearsal: 12 files in a 472,126-byte encrypted archive; wrong key
+  rejected; fresh-volume restore; audited session/grant reset; retention dry run
+  and confirmed apply; 16.98 s restore/restart observation.
+- npm audit: zero production vulnerabilities; `pip check` clean.
+
+These are records from this Windows host. No live provider, credential-backed
+GitHub integration, or independent model-quality evaluation was performed.
+
 The Docker configuration can be statically validated without starting a stack:
 
 ```powershell

@@ -279,7 +279,8 @@ cd backend
 $env:PYTHONPATH="."; python -m unittest discover -s tests -t .
 ```
 
-**109 tests pass, 1 skipped** (the skipped test requires a GPU). The suite runs
+**248 tests pass, 1 skipped** (the skip requires Windows symlink-creation
+privilege). The suite runs
 against a throwaway data directory (see `tests/__init__.py`) so it never writes
 into the source tree. It covers
 obligation extraction and edges, conflict detection, evidence tests, grounding,
@@ -298,7 +299,7 @@ npm run build
 
 - TypeScript: clean
 - ESLint: clean
-- Production build: 17 routes (16 pages plus `_not-found`)
+- Production build: 18 routes (17 pages plus `_not-found`)
 
 ## Known limitations (honest)
 

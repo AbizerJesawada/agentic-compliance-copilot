@@ -97,13 +97,11 @@ are consumed atomically; expiry, revocation and anonymous throttling are enforce
 server-side. Hashes identify inputs, not the truthfulness or legal sufficiency of
 those inputs. No external sharing is performed automatically.
 
-## Verification recorded on 5 December 2026
+## Verification recorded on 8 December 2026
 
-- Isolated native backend suite: **198 passed**, three optional trained-artifact
-  tests skipped, 17 subtests passed. The existing artifacts remain in the original
-  project and are not copied into the isolated worktree.
-- Frontend: **19 unit tests passed**; ESLint and TypeScript checks passed.
-- Chromium: **13 browser scenarios passed**, including all five tabs, role and
+- Native backend suite: **248 passed**, one Windows symlink-privilege test skipped.
+- Frontend: **20 unit tests passed**; ESLint and TypeScript checks passed.
+- Chromium: **17 browser scenarios passed**, including all five tabs, role and
   revision handling, cancellation, redacted previews, inert public text,
   fragment removal/no token persistence and real backend cookie revocation.
 - Docker: fresh CPU-based Python/Node images built successfully; non-root backend,
