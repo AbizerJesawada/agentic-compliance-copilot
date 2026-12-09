@@ -30,6 +30,34 @@ docker compose -f deploy/scaling/docker-compose.yml up -d
 cd backend && python -m unittest tests.test_storage_contract -v
 ```
 
+## Step 2 status (branch `scaling/multi-replica`)
+
+Implemented on the branch:
+
+- `app/services/auth_store.py` defines the `IdentityStore` contract with
+  `SQLiteIdentityStore` (JSON users + SQLite sessions) and
+  `PostgresIdentityStore` (users + sessions tables).
+- `COMPLIANCE_IDENTITY_BACKEND=postgres` and `COMPLIANCE_POSTGRES_URL` select the
+  Postgres adapter; selecting it without a URL fails closed at startup.
+- Contract tests cover users, replacement, session lifecycle, expiry, revocation
+  and role replacement. The Postgres auth test also proves create/login/token/
+  revoke through the real `app.services.auth` path.
+- `.github/workflows/scaling-identity.yml` starts Postgres 17 and runs both
+  suites on pull requests that touch the identity path.
+
+Still SQLite/local: quotas, registry, audit, obligations, assurance records,
+Chroma, the index lease and object storage. There is no multi-replica
+deployment; this step proves only that the identity slice can run on Postgres.
+
+```bash
+docker compose -f deploy/scaling/docker-compose.yml up -d postgres
+cd backend
+COMPLIANCE_IDENTITY_BACKEND=postgres \
+COMPLIANCE_POSTGRES_URL=postgresql://compliance:compliance-dev-only@127.0.0.1:55432/compliance \
+COMPLIANCE_TEST_POSTGRES_URL=postgresql://compliance:compliance-dev-only@127.0.0.1:55432/compliance \
+python -m unittest tests.test_identity_store_contract tests.test_auth_postgres -v
+```
+
 
 ## Target shape
 

@@ -72,6 +72,8 @@ class Settings:
     log_level: str = field(default_factory=lambda: os.getenv("COMPLIANCE_LOG_LEVEL", "INFO"))
     monitor_interval_seconds: int = field(default_factory=lambda: _int("COMPLIANCE_MONITOR_INTERVAL", 300))
     max_conversation_messages: int = field(default_factory=lambda: _int("COMPLIANCE_MAX_CONVERSATION_MESSAGES", 200))
+    identity_backend: str = field(default_factory=lambda: os.getenv("COMPLIANCE_IDENTITY_BACKEND", "sqlite").strip().lower())
+    postgres_url: str = field(default_factory=lambda: os.getenv("COMPLIANCE_POSTGRES_URL", "").strip())
 
     def __post_init__(self) -> None:
         if self.environment not in {"development", "test", "staging", "production"}:
@@ -85,6 +87,10 @@ class Settings:
         for name, (value, minimum, maximum) in limits.items():
             if not minimum <= value <= maximum:
                 raise ValueError(f"{name} must be between {minimum} and {maximum}")
+        if self.identity_backend not in {"sqlite", "postgres"}:
+            raise ValueError("COMPLIANCE_IDENTITY_BACKEND must be sqlite or postgres")
+        if self.identity_backend == "postgres" and not self.postgres_url:
+            raise ValueError("COMPLIANCE_POSTGRES_URL is required when the Postgres identity backend is selected")
         if not self.cors_origins or any(
             urlsplit(origin).scheme not in {"http", "https"}
             or not urlsplit(origin).netloc
