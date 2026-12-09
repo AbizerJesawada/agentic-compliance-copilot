@@ -1,0 +1,75 @@
+-- Core relational schema for the multi-replica branch.
+-- This is a foundation, not a wired adapter: the application still uses SQLite.
+-- Timestamps are TIMESTAMPTZ and JSON payloads are JSONB so decisions and their
+-- audit entries can commit in one PostgreSQL transaction.
+
+CREATE TABLE IF NOT EXISTS audit_events (
+    sequence BIGSERIAL PRIMARY KEY,
+    id TEXT NOT NULL UNIQUE,
+    "timestamp" TIMESTAMPTZ NOT NULL,
+    action TEXT NOT NULL,
+    username TEXT NOT NULL,
+    details JSONB NOT NULL
+);
+CREATE INDEX IF NOT EXISTS audit_events_recent
+    ON audit_events ("timestamp" DESC, sequence DESC);
+
+CREATE TABLE IF NOT EXISTS control_reviews (
+    id TEXT PRIMARY KEY,
+    control_name TEXT NOT NULL,
+    evidence TEXT NOT NULL,
+    recommendation TEXT,
+    status TEXT NOT NULL DEFAULT 'pending_review'
+        CHECK (status IN ('pending_review', 'approved', 'rejected')),
+    discovered_from_query TEXT,
+    created_at TIMESTAMPTZ NOT NULL,
+    reviewed_at TIMESTAMPTZ,
+    reviewer TEXT,
+    review_note TEXT,
+    source JSONB
+);
+CREATE INDEX IF NOT EXISTS control_reviews_status
+    ON control_reviews (status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS obligation_reports (
+    id TEXT PRIMARY KEY,
+    owner TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending_review'
+        CHECK (status IN ('pending_review', 'accepted', 'changes_requested')),
+    document_count INTEGER NOT NULL,
+    obligation_count INTEGER NOT NULL,
+    conflict_count INTEGER NOT NULL,
+    high_priority_test_count INTEGER NOT NULL,
+    data JSONB NOT NULL,
+    reviewer TEXT,
+    reviewed_at TIMESTAMPTZ,
+    note TEXT
+);
+CREATE INDEX IF NOT EXISTS obligation_reports_recent
+    ON obligation_reports (created_at DESC, id);
+CREATE INDEX IF NOT EXISTS obligation_reports_owner
+    ON obligation_reports (owner, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS agent_runs (
+    id TEXT PRIMARY KEY,
+    owner TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL,
+    goal TEXT NOT NULL,
+    verdict TEXT NOT NULL,
+    sufficiency DOUBLE PRECISION NOT NULL,
+    requires_review BOOLEAN NOT NULL,
+    steps INTEGER NOT NULL,
+    termination TEXT NOT NULL,
+    elapsed_ms DOUBLE PRECISION NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending_review'
+        CHECK (status IN ('pending_review', 'accepted', 'changes_requested')),
+    reviewer TEXT,
+    reviewed_at TIMESTAMPTZ,
+    note TEXT,
+    data JSONB NOT NULL
+);
+CREATE INDEX IF NOT EXISTS agent_runs_recent
+    ON agent_runs (created_at DESC, id);
+CREATE INDEX IF NOT EXISTS agent_runs_owner
+    ON agent_runs (owner, created_at DESC);

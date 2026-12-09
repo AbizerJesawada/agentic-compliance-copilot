@@ -85,6 +85,30 @@ COMPLIANCE_TEST_REDIS_URL=redis://127.0.0.1:56379/0 \
 python -m unittest tests.test_rate_limit_redis -v
 ```
 
+## Step 4a status (branch `scaling/multi-replica`)
+
+Implemented on the branch:
+
+- `deploy/scaling/postgres/core.sql` defines the first relational tables for
+  audit events, control reviews, obligation reports and agent runs, with status
+  checks, JSONB payloads and TIMESTAMPTZ timestamps.
+- `backend/tests/test_postgres_core_contract.py` proves the key invariant on a
+  real Postgres: a decision and its audit entry commit together, an exception
+  rolls both back, and an invalid status rejects the whole transaction.
+- `.github/workflows/scaling-postgres-core.yml` runs the contract with Postgres
+  17 on pull requests.
+
+This is a schema-level foundation, not an application adapter. The registry,
+conversations, feedback, assurance records, Chroma and leases remain SQLite.
+Wiring control reviews and obligations to this schema is the next step.
+
+```bash
+docker compose -f deploy/scaling/docker-compose.yml up -d postgres
+cd backend
+COMPLIANCE_TEST_POSTGRES_URL=postgresql://compliance:compliance-dev-only@127.0.0.1:55432/compliance \
+python -m unittest tests.test_postgres_core_contract -v
+```
+
 ## Target shape
 
 | Concern | Current | Multi-replica target |
