@@ -11,6 +11,9 @@ Do not half-migrate. A partial move (for example Redis only for quotas while
 sessions and leases stay in SQLite) still leaves a single point of failure and
 can create split-brain quota or audit behaviour.
 
+> Cutover is not started. See [cutover handoff](cutover-handoff.md) for the
+> preconditions, wiring order, parity gates and rollback requirements.
+
 ## Step 1 status (branch `scaling/multi-replica`)
 
 Implemented on the branch, not merged to `main`:
