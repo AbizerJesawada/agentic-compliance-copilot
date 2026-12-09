@@ -1,13 +1,21 @@
 """Contract tests for copying document files to object storage."""
 
 import hashlib
+import json
 import os
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
-from app.services.file_migration import migrate_document_files
+from app.services.file_migration import (
+    MANIFEST_KEY,
+    load_manifest,
+    migrate_document_files,
+    read_chunks,
+    read_extracted_text,
+    read_file,
+)
 from app.services.object_store import S3ObjectStore
 
 
@@ -73,6 +81,27 @@ class FileMigrationTests(unittest.TestCase):
         first = migrate_document_files([self.document], self.store)
         second = migrate_document_files([self.document], self.store)
         self.assertEqual(first, second)
+
+    def test_manifest_and_read_path(self):
+        report = migrate_document_files([self.document], self.store)
+        self.assertEqual(report["manifest_key"], MANIFEST_KEY)
+        manifest = load_manifest(self.store)
+        self.assertEqual(len(manifest["files"]), 3)
+        self.assertNotIn(str(self.directory), json.dumps(manifest))
+        self.assertEqual(
+            read_file(self.store, self.document["id"], "source", manifest=manifest),
+            self.source.read_bytes(),
+        )
+        self.assertEqual(
+            read_extracted_text(self.store, self.document["id"], manifest=manifest),
+            "Vendor breach policy.",
+        )
+        self.assertEqual(
+            read_chunks(self.store, self.document["id"], manifest=manifest),
+            [{"text": "Vendor breach policy."}],
+        )
+        with self.assertRaises(KeyError):
+            read_file(self.store, self.document["id"], "missing", manifest=manifest)
 
     def test_missing_file_can_be_strict_or_reported(self):
         missing = dict(self.document)

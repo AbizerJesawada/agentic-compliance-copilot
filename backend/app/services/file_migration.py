@@ -8,6 +8,7 @@ unchanged until the application cutover.
 from __future__ import annotations
 
 import hashlib
+import json
 import mimetypes
 import re
 from pathlib import Path
@@ -22,6 +23,7 @@ ROLES = (
     ("chunks", "chunks_path"),
 )
 SAFE_SUFFIX = re.compile(r"\.[a-z0-9]{1,10}")
+MANIFEST_KEY = "manifests/document-files.json"
 
 
 def _suffix(path: Path) -> str:
@@ -103,10 +105,62 @@ def migrate_document_files(
             "content_type": content_type,
         })
 
+    verified.sort(key=lambda item: (item["document_id"], item["role"]))
+    manifest = {"version": 1, "files": verified}
+    store.put(
+        MANIFEST_KEY,
+        json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode("utf-8"),
+        content_type="application/json",
+    )
+
     return {
         "files": verified,
         "missing": missing,
         "total_files": len(verified),
         "total_bytes": sum(item["size"] for item in verified),
+        "manifest_key": MANIFEST_KEY,
         "registry_paths_rewritten": False,
     }
+
+
+def load_manifest(store: ObjectStore) -> dict:
+    manifest = json.loads(store.get(MANIFEST_KEY).decode("utf-8"))
+    if not isinstance(manifest, dict) or manifest.get("version") != 1:
+        raise ValueError("Unsupported document file manifest.")
+    if not isinstance(manifest.get("files"), list):
+        raise ValueError("Document file manifest is missing its files list.")
+    seen = set()
+    for item in manifest["files"]:
+        key = (item["document_id"], item["role"])
+        if key in seen:
+            raise ValueError(f"Duplicate document file entry: {key}")
+        seen.add(key)
+    return manifest
+
+
+def file_key(manifest: dict, document_id: str, role: str) -> str:
+    for item in manifest["files"]:
+        if item["document_id"] == document_id and item["role"] == role:
+            return item["object_key"]
+    raise KeyError(f"No {role} file for document {document_id}")
+
+
+def read_file(
+    store: ObjectStore, document_id: str, role: str, *, manifest: dict | None = None,
+) -> bytes:
+    current = manifest or load_manifest(store)
+    return store.get(file_key(current, document_id, role))
+
+
+def read_extracted_text(
+    store: ObjectStore, document_id: str, *, manifest: dict | None = None,
+) -> str:
+    return read_file(store, document_id, "extracted", manifest=manifest).decode("utf-8")
+
+
+def read_chunks(
+    store: ObjectStore, document_id: str, *, manifest: dict | None = None,
+) -> list[dict]:
+    return json.loads(
+        read_file(store, document_id, "chunks", manifest=manifest).decode("utf-8")
+    )

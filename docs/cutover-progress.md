@@ -67,6 +67,9 @@ chunks files to S3-compatible storage:
 - strict preflight fails before upload if any referenced file is missing
 - non-strict mode reports missing files and uploads the valid ones
 - idempotent: a second run produces the same manifest
+- writes `manifests/document-files.json` with document/role -> object-key mappings
+- provides `load_manifest`, `read_file`, `read_extracted_text` and `read_chunks`
+  helpers for the future object-storage read path
 
 Registry paths are deliberately not rewritten yet. The application still reads
 local files until the cutover switch lands.
@@ -110,7 +113,7 @@ CI: `.github/workflows/cutover-search.yml` runs the rebuild against
 ## Not started
 
 - Any application wiring or backend switch.
-- Registry path rewrite and object-storage read path.
+- Registry path rewrite to object keys.
 - Application embedding/query wiring for the rebuilt indexes.
 - Rollback drill.
 - Deployment and proof.
