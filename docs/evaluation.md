@@ -279,23 +279,25 @@ deployment with shared SQLite state, logs in distinct users, uploads synthetic
 text files, runs concurrent searches and health checks, and records a reviewer
 decision. It is not a multi-host deployment test.
 
-Measured on 9 December 2026, Windows, 4 workers, 4 analysts, warm model cache,
-two runs:
+Measured on 9 December 2026, Windows, 4 workers, 6 analysts, three consecutive
+runs after the warm-up fix:
 
 | Path | Result |
 |---|---|
-| Worker startup | 35.5–36.0 s |
-| Uploads | **4/4**, p50 1.95–2.16 s, p95 2.45–2.65 s |
-| Searches | **40/40**, p50 206–342 ms, p95 998–1,279 ms |
-| Health checks | **100/100**, p95 25.9–36.8 ms |
+| Worker startup | 31.4–36.0 s |
+| Uploads | **6/6**, p50 1.56–2.07 s, p95 2.11–2.57 s |
+| Searches | **60/60**, p50 313–342 ms, p95 1.98–3.29 s |
+| Health checks | **100/100**, p95 22.5–26.5 ms |
 | Reviewer decision | accepted |
 | Worker-log warnings | none |
 
-Boundary: raising to 6 simultaneous cold uploads passed twice and timed out
-twice during the first uploads on the same host. The measured stable ingestion
-concurrency is therefore **4**; searches and health stayed green in the
-successful six-user runs. This does not test multiple hosts, a shared external
-database or a distributed limiter.
+Boundary: before the fix, 6 simultaneous cold uploads passed twice and timed out
+twice. The probe identified the cause: the embedding model was loaded lazily
+inside the cross-process index lock, so cold uploads serialised on a slow model
+load. `warm_embedding_model()` now loads it before the lock; three consecutive
+runs then passed without warnings. This is still a one-host, multi-process test;
+it does not cover multiple hosts, a shared external database or a distributed
+limiter.
 
 ## Full backend test suite
 

@@ -101,6 +101,11 @@ def _embedding_function():
     return embedding_functions.SentenceTransformerEmbeddingFunction(model_name="all-MiniLM-L6-v2")
 
 
+def warm_embedding_model() -> None:
+    """Load the model before a caller takes the cross-process index lock."""
+    _embedding_function()
+
+
 def get_collection():
     return INDEX_WRITE_LOCK.collection()
 

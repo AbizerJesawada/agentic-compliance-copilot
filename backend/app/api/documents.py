@@ -32,6 +32,7 @@ from app.services.document_pipeline import (
 )
 from app.services.vector_store import (
     INDEX_WRITE_LOCK, index_chunks_file, remove_document_chunks, search_similar_chunks,
+    warm_embedding_model,
 )
 from app.services.hybrid_retriever import hybrid_search
 from app.services.document_registry import (
@@ -242,6 +243,14 @@ def process_uploaded_job(job: dict) -> dict:
     write_chunks(chunks_path, chunk_records)
 
     document_jobs.checkpoint(job["id"], "indexing", expected_attempt=job["attempts"])
+    # Loading the model inside the cross-process index lock serialises cold
+    # uploads across workers; warm it first so the lock only covers index writes.
+    # A warm-up failure is left to the normal index path, which records an
+    # index_error and keeps the uploaded source for retry.
+    try:
+        warm_embedding_model()
+    except Exception:
+        pass
     with INDEX_WRITE_LOCK:
         try:
             index_result = index_chunks_file(chunks_path)

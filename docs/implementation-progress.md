@@ -111,7 +111,7 @@ Last updated: 2026-12-08
 | Walkthrough | `docs/screenshots/demo.gif`: 22-second screen capture of the grounded answer, obligations, assurance workspace and dashboard using only the bundled synthetic documents | 1.74 MB, 6 fps, no provider or customer data |
 | Navigation | The health pill is hidden below 1440 px because it collided with the desktop "More" menu at 1280 px; the chat header still shows health | 20 unit tests, ESLint and production build clean |
 | Static analysis | CodeQL for Python and TypeScript on push, PR and weekly; Dependabot grouped monthly minor/patch updates with majors left for review. Fixed legacy SHA-256 password verification and a polynomial-ReDoS scope regex; ten path-injection findings dismissed as documented false positives under `require_data_path`/registry containment | CodeQL green; 0 open alerts; 262 backend tests |
-| Multi-worker probe | `backend/research/multiworker_probe.py`: one-host Uvicorn with 4 workers and shared SQLite; 4 users, 4 uploads, 40 searches, 100 health checks and a reviewer decision | passed twice, no log warnings; 6 simultaneous cold uploads intermittent |
+| Multi-worker probe | `backend/research/multiworker_probe.py`: one-host Uvicorn with 4 workers and shared SQLite; 6 users, 6 uploads, 60 searches, 100 health checks and a reviewer decision. Found cold-upload contention from lazy model loading inside the index lock; `warm_embedding_model()` now loads before the lock | three consecutive runs passed, no log warnings |
 
 ## Verified end-to-end
 
@@ -137,10 +137,9 @@ Live uvicorn smoke test (`httpx`, temp data dir, two real accounts):
 - Static analysis: CodeQL Python and TypeScript are green with **0 open alerts**;
   two real findings were fixed and ten path-injection false positives were
   dismissed with a recorded containment rationale.
-- Multi-worker HTTP probe: **4 workers / 4 users passed twice** (4/4 uploads,
-  40/40 searches, 100/100 health, reviewer accept); 6 simultaneous cold uploads
-  passed twice and timed out twice, so stable ingestion concurrency is reported
-  as 4.
+- Multi-worker HTTP probe: **4 workers / 6 users passed three consecutive
+  runs** (6/6 uploads, 60/60 searches, 100/100 health, reviewer accept, no
+  warnings) after moving model warm-up outside the cross-process index lock.
 - Frontend: **20 unit tests** and **17 Chromium scenarios** pass; `tsc` clean,
   `eslint` clean, production build **18 routes**.
 - Docker assurance smoke: **9/9 checks** pass on local Docker Desktop and a clean
@@ -174,7 +173,7 @@ reach a target.
 | 6 | Performance | 7 | 8 | Measured p50/p95 for retrieval (254/262 ms over 500 docs), fusion (30.0/31.4 ms), and 200-clause analysis (61 ms). No memory profile or inverted index; cost is O(corpus) per query. |
 | 7 | Reliability | 8 | 9 | Atomic reviews, audit rollback, monitor retry, index recovery, readiness fail-closed, NLI degradation, and a measured lossless SQLite backup/restore with integrity check. No deployed fault injection. |
 | 8 | Security | 7 | 8 | scrypt + dummy hash, throttling, audited logins, role/owner checks, security headers, path containment tests. No independent threat-model review or deployed isolation retest. |
-| 9 | Scalability | 5 | 7 | 600-document retrieval test, measured 8-worker write throughput (71.5/s median, 0 errors), bounded fusion, and a 4-worker HTTP probe passing at 4 concurrent uploads (6 cold uploads intermittent). SQLite single-writer and the in-process limiter still cap multi-replica scaling. |
+| 9 | Scalability | 5 | 7 | 600-document retrieval test, measured 8-worker write throughput (71.5/s median, 0 errors), bounded fusion, and a 4-worker HTTP probe passing at 6 concurrent uploads after the model-warm fix. SQLite single-writer and the in-process limiter still cap multi-replica scaling. |
 | 10 | Testing and evaluation | 9 | 9 | 262 unittest plus 19 retention tests, 20 frontend unit and 17 Chromium scenarios; official ContractNLI test split run once; five obligation sets with a disclosed first-run history and a clean v5 held-out run; agent benchmark; performance/recovery benchmark. v5 is author-written; no independent annotation. |
 | 11 | Documentation | 8 | 8 | Evaluation, obligations, agent, authentication, operations, architecture map and README. No manual production-like deployment walkthrough. |
 | 12 | Innovation | 8 | 9 | Typed obligation graph with verbatim edges, evidence-test compiler, contradiction provenance (primary record vs summary), learned reranker. Comparative agent evidence is mixed. |

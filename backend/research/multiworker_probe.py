@@ -6,9 +6,9 @@ processes, logs in distinct users, uploads synthetic documents, runs concurrent
 searches and health checks, and records one reviewer decision through the shared
 database. No provider credentials or user data are used.
 
-Default 4 workers and 4 analysts is the stable measured configuration on the
-development host. Set COMPLIANCE_PROBE_ANALYSTS=6 to stress simultaneous cold
-uploads; that case passed twice and timed out twice on the same host.
+Default 4 workers and 6 analysts is the stable measured configuration after the
+model warm-up fix; it passed three consecutive runs. Set
+COMPLIANCE_PROBE_ANALYSTS=4 for a lighter run.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ import httpx
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = Path(tempfile.mkdtemp(prefix="compliance-multiworker-"))
 PASSWORD = "multiworker-probe-password"
-ANALYSTS = [f"probe-{index}" for index in range(int(os.environ.get("COMPLIANCE_PROBE_ANALYSTS", "4")))]
+ANALYSTS = [f"probe-{index}" for index in range(int(os.environ.get("COMPLIANCE_PROBE_ANALYSTS", "6")))]
 REVIEWER = "probe-reviewer"
 ORIGIN = "http://127.0.0.1:3019"
 

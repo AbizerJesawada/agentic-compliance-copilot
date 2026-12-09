@@ -86,7 +86,9 @@ pass. Externally imported assessments are labelled unverified. See
 - Document operations are journaled with fenced leases and crash-released
   locks. Retries reconcile partial file, index and registry state.
 - The API and document worker open the embedded Chroma client only while holding
-  the shared SQLite index lease, then close it before releasing the lease.
+  the shared SQLite index lease, then close it before releasing the lease. Uploads
+  warm the embedding model before taking that lease so cold model loading does
+  not serialise across workers.
 - Encrypted backups restore into a fresh volume and invalidate restored access;
   retention supports dry-run-first deletion. See [operations](operations.md).
 
