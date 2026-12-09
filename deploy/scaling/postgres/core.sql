@@ -23,6 +23,34 @@ CREATE INDEX IF NOT EXISTS documents_owner
 CREATE INDEX IF NOT EXISTS documents_filename
     ON documents (owner, original_filename, version DESC);
 
+CREATE TABLE IF NOT EXISTS assurance_records (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    owner TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL,
+    revision INTEGER NOT NULL,
+    data JSONB NOT NULL
+);
+CREATE INDEX IF NOT EXISTS assurance_records_kind_owner
+    ON assurance_records (kind, owner, created_at DESC, id);
+
+CREATE TABLE IF NOT EXISTS assurance_events (
+    sequence BIGSERIAL PRIMARY KEY,
+    record_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    owner TEXT NOT NULL,
+    recorded_at TIMESTAMPTZ NOT NULL,
+    revision INTEGER NOT NULL,
+    action TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    data JSONB NOT NULL
+);
+CREATE INDEX IF NOT EXISTS assurance_events_time
+    ON assurance_events (kind, recorded_at, sequence);
+CREATE INDEX IF NOT EXISTS assurance_events_record
+    ON assurance_events (record_id, revision);
+
 CREATE TABLE IF NOT EXISTS conversation_messages (
     sequence BIGSERIAL PRIMARY KEY,
     owner TEXT NOT NULL,

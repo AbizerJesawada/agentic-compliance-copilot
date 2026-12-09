@@ -178,6 +178,31 @@ COMPLIANCE_TEST_POSTGRES_URL=postgresql://compliance:compliance-dev-only@127.0.0
 python -m unittest tests.test_messaging_store_contract -v
 ```
 
+## Step 4c-2b status (branch `scaling/multi-replica`)
+
+Implemented on the branch:
+
+- The Postgres core schema now includes `assurance_records` and
+  `assurance_events`.
+- `app/services/assurance_record_store.py` provides
+  `SQLiteAssuranceRecordStore` and `PostgresAssuranceRecordStore`, preserving
+  owner/reviewer visibility, optimistic revisions, append-only events and the
+  paired audit entry.
+- `.github/workflows/scaling-assurance-contract.yml` runs both adapters against
+  Postgres 17.
+
+Every relational domain now has an adapter: identity, quotas, registry, reviews,
+conversations, feedback and assurance. The application still runs the SQLite
+path; no adapter is wired. The remaining work is the cutover and dual-run
+verification, plus Chroma/lease and object-storage migration.
+
+```bash
+docker compose -f deploy/scaling/docker-compose.yml up -d postgres
+cd backend
+COMPLIANCE_TEST_POSTGRES_URL=postgresql://compliance:compliance-dev-only@127.0.0.1:55432/compliance \
+python -m unittest tests.test_assurance_store_contract -v
+```
+
 ## Target shape
 
 | Concern | Current | Multi-replica target |
