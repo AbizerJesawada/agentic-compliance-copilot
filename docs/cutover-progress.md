@@ -49,16 +49,44 @@ COMPLIANCE_TEST_POSTGRES_URL=postgresql://compliance:compliance-dev-only@127.0.0
 python -m unittest tests.test_cutover_migration -v
 ```
 
-Not copied by this slice: uploaded files, extracted text, chunks, lexical/dense
-search indexes, Redis quotas, legacy risk JSON files and active sessions.
+Not copied by the relational slice: uploaded files, extracted text, chunks,
+lexical/dense search indexes, Redis quotas, legacy risk JSON files and active
+sessions.
 
 CI: `.github/workflows/cutover-migration.yml` runs the migration against
 Postgres 17.
 
+## Completed file migration slice
+
+`app/services/file_migration.py` copies registered source, extracted-text and
+chunks files to S3-compatible storage:
+
+- content-addressed keys under `documents/{id}/{role}/{sha256}{suffix}`
+- no local filesystem paths in object keys
+- SHA-256 verification of every uploaded object
+- strict preflight fails before upload if any referenced file is missing
+- non-strict mode reports missing files and uploads the valid ones
+- idempotent: a second run produces the same manifest
+
+Registry paths are deliberately not rewritten yet. The application still reads
+local files until the cutover switch lands.
+
+```bash
+docker compose -f deploy/scaling/docker-compose.yml up -d moto
+cd backend
+COMPLIANCE_TEST_S3_ENDPOINT=http://127.0.0.1:59000 \
+COMPLIANCE_TEST_S3_ACCESS_KEY=compliance \
+COMPLIANCE_TEST_S3_SECRET_KEY=compliance-dev-only \
+python -m unittest tests.test_file_migration -v
+```
+
+CI: `.github/workflows/cutover-files.yml` runs the file migration against Moto.
+
 ## Not started
 
 - Any application wiring or backend switch.
-- File/object-storage migration and search-index rebuild/verification.
+- Search-index rebuild and superseded-version verification.
+- Registry path rewrite and object-storage read path.
 - Rollback drill.
 - Deployment and proof.
 
@@ -69,9 +97,10 @@ Postgres has no equivalent file path. The relational migration copies
 `workspace_state` risk reports; legacy JSON files must be backfilled separately
 before cutover.
 
-The migration copies relational rows only. Files, extracted text, chunks,
-lexical/dense search indexes and Redis quotas are rebuilt or migrated by later
-slices.
+The relational migration copies relational rows only. Files are copied by the
+file migration slice, but search indexes and Redis quotas are rebuilt or migrated
+by later slices. Object keys are content-addressed; orphan cleanup after a
+failed or repeated migration is not implemented.
 
 ## Rule for this branch
 
