@@ -197,6 +197,23 @@ CREATE INDEX IF NOT EXISTS impact_reports_owner
 CREATE INDEX IF NOT EXISTS impact_reports_recent
     ON impact_reports (created_at DESC);
 
+CREATE TABLE IF NOT EXISTS evidence_investigations (
+    id TEXT PRIMARY KEY,
+    owner TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL,
+    claim TEXT NOT NULL,
+    finding TEXT NOT NULL,
+    data JSONB NOT NULL,
+    decision TEXT CHECK (decision IN ('supported', 'contradicted', 'more_evidence_needed')),
+    reviewer TEXT,
+    reviewed_at TIMESTAMPTZ,
+    note TEXT
+);
+CREATE INDEX IF NOT EXISTS investigations_by_owner
+    ON evidence_investigations (owner, created_at DESC, id);
+CREATE INDEX IF NOT EXISTS investigations_recent
+    ON evidence_investigations (created_at DESC, id);
+
 CREATE TABLE IF NOT EXISTS agent_runs (
     id TEXT PRIMARY KEY,
     owner TEXT NOT NULL,

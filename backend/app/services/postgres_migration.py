@@ -87,6 +87,16 @@ SPECS: dict[str, TableSpec] = {
         timestamps=("created_at", "reviewed_at"),
         json_columns=("data",),
     ),
+    "evidence_investigations": TableSpec(
+        "evidence_investigations",
+        (
+            "id", "owner", "created_at", "claim", "finding", "data",
+            "decision", "reviewer", "reviewed_at", "note",
+        ),
+        ("id",),
+        timestamps=("created_at", "reviewed_at"),
+        json_columns=("data",),
+    ),
     "answer_feedback": TableSpec(
         "answer_feedback",
         ("id", "owner", "session_id", "query", "helpful", "comment", "created_at"),

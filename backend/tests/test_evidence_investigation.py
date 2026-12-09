@@ -246,7 +246,7 @@ class InvestigationPersistenceTests(unittest.TestCase):
         with self.assertRaises(HTTPException) as denied:
             api.get_investigation(report["id"], self.other)
         self.assertEqual(denied.exception.status_code, 404)
-        with patch.object(api, "append_audit", side_effect=RuntimeError("simulated write error")):
+        with patch("app.services.evidence_investigation_store.append_audit", side_effect=RuntimeError("simulated write error")):
             with self.assertRaises(RuntimeError):
                 api.dispose(self.decision, report["id"], self.reviewer)
         restored = api.get_investigation(report["id"], self.analyst)
