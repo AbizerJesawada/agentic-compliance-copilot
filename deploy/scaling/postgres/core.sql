@@ -23,6 +23,22 @@ CREATE INDEX IF NOT EXISTS documents_owner
 CREATE INDEX IF NOT EXISTS documents_filename
     ON documents (owner, original_filename, version DESC);
 
+CREATE TABLE IF NOT EXISTS worker_tasks (
+    id TEXT PRIMARY KEY,
+    queue TEXT NOT NULL,
+    payload JSONB NOT NULL,
+    status TEXT NOT NULL DEFAULT 'queued'
+        CHECK (status IN ('queued', 'running', 'failed')),
+    attempts INTEGER NOT NULL DEFAULT 0,
+    available_at TIMESTAMPTZ NOT NULL,
+    lease_until TIMESTAMPTZ,
+    last_error TEXT,
+    created_at TIMESTAMPTZ NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS worker_tasks_claim
+    ON worker_tasks (queue, status, available_at, created_at);
+
 CREATE TABLE IF NOT EXISTS document_chunks (
     chunk_id TEXT PRIMARY KEY,
     source TEXT NOT NULL,

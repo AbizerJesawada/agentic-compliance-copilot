@@ -357,6 +357,26 @@ COMPLIANCE_TEST_S3_BUCKET=compliance-test \
 python -m unittest tests.test_object_store_contract -v
 ```
 
+## Step 6b status (branch `scaling/multi-replica`)
+
+Implemented on the branch:
+
+- The Postgres core schema now includes `worker_tasks` with a claim index.
+- `app/services/task_queue.py` provides durable enqueue, `FOR UPDATE SKIP
+  LOCKED` claim, ack, delayed nack, lease extension and max-attempt failure.
+- Contract tests cover claim/ack, delayed retry, queue isolation and concurrent
+  unique claims.
+
+Not implemented: wiring the document/monitor workers to this queue, object-store
+file migration and the cutover. Workers still poll the SQLite journal.
+
+```bash
+docker compose -f deploy/scaling/docker-compose.yml up -d postgres
+cd backend
+COMPLIANCE_TEST_POSTGRES_URL=postgresql://compliance:compliance-dev-only@127.0.0.1:55432/compliance \
+python -m unittest tests.test_task_queue_contract -v
+```
+
 ## Target shape
 
 | Concern | Current | Multi-replica target |
