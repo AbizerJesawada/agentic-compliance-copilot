@@ -132,12 +132,43 @@ python -m unittest tests.test_cutover_rollback -v
 
 CI: `.github/workflows/cutover-rollback.yml` runs the drill against Postgres 17.
 
+## Completed data cutover orchestration
+
+`app/services/cutover_data.py` composes the verified data steps into one call:
+
+- relational backfill with per-table checksums
+- file migration with content-addressed object keys and manifest
+- current-only search rebuild across lexical and dense indexes
+- report includes all three sub-reports and an explicit
+  `application_wiring_required` flag
+
+The orchestration excludes superseded documents from search while still
+preserving their relational rows and files for history.
+
+```bash
+cd backend
+COMPLIANCE_TEST_PGVECTOR_URL=postgresql://compliance:compliance-dev-only@127.0.0.1:55433/compliance \
+COMPLIANCE_TEST_S3_ENDPOINT=http://127.0.0.1:59000 \
+COMPLIANCE_TEST_S3_ACCESS_KEY=compliance \
+COMPLIANCE_TEST_S3_SECRET_KEY=compliance-dev-only \
+python -m unittest tests.test_cutover_data -v
+```
+
+CI: `.github/workflows/cutover-data.yml` runs the orchestration against pgvector
+and Moto.
+
 ## Not started
 
-- Any application wiring or backend switch.
+- Application wiring and the single backend switch.
 - Registry path rewrite to object keys.
-- Application embedding/query wiring for the rebuilt indexes.
 - Deployment and proof.
+
+## Remaining external gates
+
+- real host/TLS and multi-replica deployment
+- load, failure injection and measured RTO/RPO
+- independent security review and accuracy evaluation
+- legal/privacy sign-off and named operations owner
 
 ## Known boundaries
 
