@@ -16,15 +16,32 @@ gates before any wiring.
   feedback filters and legacy opt-in, on both backends.
 - Assurance: owner/reviewer visibility, revisions, stale-revision conflicts,
   append-only events and audit actions, on both backends.
+- Agent runs: creation, owner/reviewer visibility, review decisions, conflicts,
+  missing-run behaviour and audit actions, on both backends.
+- Risk reports: save, owner scoping, multiple-report ordering and payload
+  round-trip, on both backends.
+- Document jobs: create, pending discovery, owner/admin listing, claim,
+  checkpoint, stale-lease rejection, finish, failure, explicit retry and invalid
+  operation-lock identifiers, on both backends.
 
-CI: `.github/workflows/cutover-parity.yml` runs both against Postgres 17.
+Cutover parity caught a real mismatch: the Postgres risk-report adapter listed
+newest-first while SQLite returned insertion order. The adapter now uses
+ascending analysis time so export behaviour matches the shipped backend.
+
+CI: `.github/workflows/cutover-parity.yml` runs all eight parity tests against
+Postgres 17.
 
 ## Not started
 
-- Agent-run, risk-report and document-jobs parity.
 - Any application wiring or backend switch.
 - Data migration/backfill, search/file migration, rollback drill.
 - Deployment and proof.
+
+## Known parity boundary
+
+SQLite risk export can optionally read legacy `risk_reports/*.json` files.
+Postgres has no equivalent file path; legacy reports must be backfilled during
+migration rather than read at runtime.
 
 ## Rule for this branch
 

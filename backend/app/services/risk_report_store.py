@@ -68,7 +68,7 @@ class PostgresRiskReportStore:
         with self._connect() as connection:
             rows = connection.execute(
                 "SELECT id, owner, analyzed_at, data FROM risk_reports "
-                "WHERE owner = %s ORDER BY analyzed_at DESC",
+                "WHERE owner = %s ORDER BY analyzed_at ASC",
                 (owner,),
             ).fetchall()
         return [self._decode(row) for row in rows]

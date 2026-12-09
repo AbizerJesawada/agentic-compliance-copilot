@@ -8,14 +8,17 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from app.core import workspace_store
+from app.core.migrations import ensure_schema_objects
 from app.services import (
     assurance_store,
     audit_trail,
     control_review,
     conversation_memory,
+    document_jobs,
     document_registry,
     user_feedback,
 )
+from app.services.agent_run_store import PostgresAgentRunStore, SQLiteAgentRunStore
 from app.services.assurance_record_store import (
     AssuranceConflictError,
     AssuranceNotFoundError,
@@ -23,7 +26,17 @@ from app.services.assurance_record_store import (
     SQLiteAssuranceRecordStore,
 )
 from app.services.auth_store import PostgresIdentityStore, SQLiteIdentityStore
-from app.services.core_review_store import PostgresReviewStore, SQLiteReviewStore
+from app.services.core_review_store import (
+    PostgresReviewStore,
+    ReviewConflictError,
+    ReviewNotFoundError,
+    SQLiteReviewStore,
+)
+from app.services.document_job_store import (
+    PostgresDocumentJobStore,
+    SQLiteDocumentJobStore,
+)
+from app.services.document_jobs import StaleDocumentJob
 from app.services.document_registry_store import (
     PostgresDocumentRegistry,
     SQLiteDocumentRegistry,
@@ -33,6 +46,7 @@ from app.services.obligation_report_store import (
     PostgresObligationReportStore,
     SQLiteObligationReportStore,
 )
+from app.services.risk_report_store import PostgresRiskReportStore, SQLiteRiskReportStore
 
 
 POSTGRES_URL = os.environ.get("COMPLIANCE_TEST_POSTGRES_URL", "")
@@ -225,6 +239,162 @@ def assurance_scenario(store, *, audit_actions, event_count) -> dict:
     }
 
 
+AGENT_RESULT = {
+    "verdict": "supports",
+    "sufficiency": {"score": 0.8},
+    "requires_review": True,
+    "steps": 3,
+    "termination": "sufficient",
+    "elapsed_ms": 12.5,
+    "trace": [{"tool": "search", "query": "synthetic"}],
+}
+
+RISK_HIGH = {
+    "risk_level": "high",
+    "risk_score": 0.8,
+    "risk_summary": "Synthetic high risk",
+    "signals": [{"rule": "test-high"}],
+}
+
+RISK_LOW = {
+    "risk_level": "low",
+    "risk_score": 0.2,
+    "risk_summary": "Synthetic low risk",
+    "signals": [{"rule": "test-low"}],
+}
+
+
+def agent_run_scenario(store, *, audit_actions) -> dict:
+    run = store.create_run("alice", "Check the claim", AGENT_RESULT)
+
+    def summary(item):
+        return (
+            item["goal"], item["verdict"], item["sufficiency"],
+            item["requires_review"], item["steps"], item["termination"],
+            item["status"],
+        )
+
+    created = (
+        run["owner"], run["verdict"], run["sufficiency"], run["requires_review"],
+        run["status"], run["result"]["trace"],
+    )
+    alice_list = [summary(item) for item in store.list_runs(
+        {"username": "alice", "role": "analyst"},
+    )]
+    bob_list = store.list_runs({"username": "bob", "role": "analyst"})
+    reviewer_list = [summary(item) for item in store.list_runs(
+        {"username": "reviewer", "role": "reviewer"},
+    )]
+    try:
+        store.get_run(run["id"], {"username": "bob", "role": "analyst"})
+        hidden = False
+    except ReviewNotFoundError:
+        hidden = True
+    reviewed = store.review_run(run["id"], "accepted", "reviewer", "Reviewed")
+    reviewed_state = (
+        reviewed["status"], reviewed["reviewer"], reviewed["note"],
+        reviewed["result"]["verdict"],
+    )
+    try:
+        store.review_run(run["id"], "changes_requested", "reviewer", "Again")
+        conflict = False
+    except ReviewConflictError:
+        conflict = True
+    try:
+        store.get_run("missing", {"username": "alice", "role": "analyst"})
+        missing_raised = False
+    except ReviewNotFoundError:
+        missing_raised = True
+    return {
+        "created": created,
+        "alice_list": alice_list,
+        "bob_list": bob_list,
+        "reviewer_list": reviewer_list,
+        "hidden": hidden,
+        "reviewed": reviewed_state,
+        "conflict": conflict,
+        "missing_raised": missing_raised,
+        "audit": audit_actions(),
+    }
+
+
+def risk_report_scenario(store) -> dict:
+    first = store.save(RISK_HIGH, "alice")
+    second = store.save(RISK_LOW, "alice")
+
+    def summary(item):
+        return (
+            item["owner"], item["risk_level"], item["risk_score"],
+            item["risk_summary"], item["signals"],
+        )
+
+    return {
+        "first": summary(first),
+        "second": summary(second),
+        "alice": [summary(item) for item in store.list("alice")],
+        "bob": store.list("bob"),
+        "distinct_ids": first["id"] != second["id"],
+        "timestamps": bool(first["analyzed_at"]) and bool(second["analyzed_at"]),
+    }
+
+
+def document_job_scenario(store) -> dict:
+    job = store.create_job("alice", "upload", {"path": "synthetic.txt"})
+    pending_before = store.pending_jobs()
+    owner_jobs = store.list_jobs("alice")
+    admin_jobs = store.list_jobs("admin", admin=True)
+    other_jobs = store.list_jobs("bob")
+
+    claimed = store.claim_job(job["id"])
+    double_claim = store.claim_job(job["id"])
+    store.checkpoint(job["id"], "indexing", expected_attempt=1)
+    checkpointed = store.get_job(job["id"])["stage"]
+    try:
+        store.checkpoint(job["id"], "late", expected_attempt=0)
+        stale_raised = False
+    except StaleDocumentJob:
+        stale_raised = True
+    finished = store.finish_job(job["id"], {"ok": True}, expected_attempt=1)
+    completed = store.get_job(job["id"])
+
+    failed = store.create_job("alice", "upload", {"path": "synthetic-2.txt"})
+    store.claim_job(failed["id"])
+    failed_ok = store.fail_job(failed["id"], "parser failed", expected_attempt=1)
+    failed_claim = store.claim_job(failed["id"])
+    retried = store.claim_job(failed["id"], retry_failed=True)
+
+    try:
+        with store.operation_lock("not-a-uuid"):
+            pass
+        invalid_lock_raised = False
+    except ValueError:
+        invalid_lock_raised = True
+
+    return {
+        "created": (job["status"], job["stage"], job["attempts"]),
+        "pending_before": pending_before == [job["id"]],
+        "owner_ids": sorted(item["id"] for item in owner_jobs) == [job["id"]],
+        "admin_ids": sorted(item["id"] for item in admin_jobs) == [job["id"]],
+        "other_jobs": other_jobs,
+        "payload_hidden": all("payload" not in item for item in owner_jobs),
+        "claimed": (
+            claimed["status"], claimed["attempts"], bool(claimed["lease_until"]),
+        ),
+        "double_claim": double_claim,
+        "checkpointed": checkpointed,
+        "stale_raised": stale_raised,
+        "finished": finished,
+        "completed": (
+            completed["status"], completed["stage"], completed["result"],
+            completed["error"], completed["lease_until"],
+        ),
+        "failed": (failed_ok, failed_claim, retried["status"], retried["attempts"]),
+        "invalid_lock_raised": invalid_lock_raised,
+        "missing": store.get_job("missing"),
+        "pending_after": store.pending_jobs(),
+    }
+
+
 @unittest.skipUnless(_postgres_available(), "set COMPLIANCE_TEST_POSTGRES_URL and install requirements-scaling")
 class CutoverParityTests(unittest.TestCase):
     def setUp(self):
@@ -249,12 +419,17 @@ class CutoverParityTests(unittest.TestCase):
             user_feedback._ensure(db)
             assurance_store.prepare(db)
             audit_trail.prepare_audit(db)
+            ensure_schema_objects(db, 8)
+            document_jobs.ensure_jobs(db)
+            workspace_store.save_state(db, "risk_reports", [])
             db.execute("DELETE FROM control_reviews")
             db.execute("DELETE FROM obligation_reports")
             db.execute("DELETE FROM conversation_messages")
             db.execute("DELETE FROM answer_feedback")
             db.execute("DELETE FROM assurance_records")
             db.execute("DELETE FROM assurance_events")
+            db.execute("DELETE FROM agent_runs")
+            db.execute("DELETE FROM document_jobs")
             db.execute("DELETE FROM audit_events")
         with psycopg.connect(POSTGRES_URL) as connection:
             connection.execute(SCHEMA_PATH.read_text(encoding="utf-8"))
@@ -263,7 +438,8 @@ class CutoverParityTests(unittest.TestCase):
             connection.execute(
                 "TRUNCATE documents, users, auth_sessions, audit_events, "
                 "control_reviews, obligation_reports, conversation_messages, "
-                "answer_feedback, assurance_records, assurance_events RESTART IDENTITY"
+                "answer_feedback, assurance_records, assurance_events, "
+                "agent_runs, risk_reports, document_jobs RESTART IDENTITY"
             )
 
     def test_identity_parity(self):
@@ -345,6 +521,37 @@ class CutoverParityTests(unittest.TestCase):
             audit_actions=postgres_audit_actions,
             event_count=postgres_event_count,
         )
+        self.assertEqual(sqlite, postgres)
+
+    def test_agent_run_parity(self):
+        import psycopg
+
+        def sqlite_audit_actions():
+            return [entry["action"] for entry in reversed(audit_trail.list_audit_entries(100))]
+
+        def postgres_audit_actions():
+            with psycopg.connect(POSTGRES_URL) as connection:
+                rows = connection.execute(
+                    "SELECT action FROM audit_events ORDER BY sequence"
+                ).fetchall()
+            return [row[0] for row in rows]
+
+        sqlite = agent_run_scenario(
+            SQLiteAgentRunStore(), audit_actions=sqlite_audit_actions,
+        )
+        postgres = agent_run_scenario(
+            PostgresAgentRunStore(POSTGRES_URL), audit_actions=postgres_audit_actions,
+        )
+        self.assertEqual(sqlite, postgres)
+
+    def test_risk_report_parity(self):
+        sqlite = risk_report_scenario(SQLiteRiskReportStore())
+        postgres = risk_report_scenario(PostgresRiskReportStore(POSTGRES_URL))
+        self.assertEqual(sqlite, postgres)
+
+    def test_document_job_parity(self):
+        sqlite = document_job_scenario(SQLiteDocumentJobStore())
+        postgres = document_job_scenario(PostgresDocumentJobStore(POSTGRES_URL))
         self.assertEqual(sqlite, postgres)
 
 
