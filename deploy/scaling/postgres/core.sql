@@ -23,6 +23,21 @@ CREATE INDEX IF NOT EXISTS documents_owner
 CREATE INDEX IF NOT EXISTS documents_filename
     ON documents (owner, original_filename, version DESC);
 
+CREATE TABLE IF NOT EXISTS document_chunks (
+    chunk_id TEXT PRIMARY KEY,
+    source TEXT NOT NULL,
+    chunks_file TEXT NOT NULL,
+    metadata JSONB NOT NULL,
+    text TEXT NOT NULL,
+    tsv TSVECTOR GENERATED ALWAYS AS (to_tsvector('english', text)) STORED
+);
+CREATE INDEX IF NOT EXISTS document_chunks_tsv
+    ON document_chunks USING GIN (tsv);
+CREATE INDEX IF NOT EXISTS document_chunks_file
+    ON document_chunks (chunks_file);
+CREATE INDEX IF NOT EXISTS document_chunks_source
+    ON document_chunks (source);
+
 CREATE TABLE IF NOT EXISTS document_jobs (
     id TEXT PRIMARY KEY,
     owner TEXT NOT NULL,

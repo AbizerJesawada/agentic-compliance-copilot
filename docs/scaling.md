@@ -270,6 +270,27 @@ COMPLIANCE_TEST_POSTGRES_URL=postgresql://compliance:compliance-dev-only@127.0.0
 python -m unittest tests.test_document_job_store_contract -v
 ```
 
+## Step 5a status (branch `scaling/multi-replica`)
+
+Implemented on the branch:
+
+- The Postgres core schema now includes `document_chunks` with a generated
+  English `tsvector` and a GIN index.
+- `app/services/postgres_lexical.py` provides upsert, delete-by-file/source and
+  ranked `websearch_to_tsquery` search with JSONB provenance.
+- `.github/workflows/scaling-postgres-lexical.yml` runs the contract against
+  Postgres 17.
+
+Not implemented: the dense channel (embedded Chroma → server/pgvector), RRF
+wiring and the application cutover. The lexical adapter is unwired.
+
+```bash
+docker compose -f deploy/scaling/docker-compose.yml up -d postgres
+cd backend
+COMPLIANCE_TEST_POSTGRES_URL=postgresql://compliance:compliance-dev-only@127.0.0.1:55432/compliance \
+python -m unittest tests.test_postgres_lexical_contract -v
+```
+
 ## Target shape
 
 | Concern | Current | Multi-replica target |
