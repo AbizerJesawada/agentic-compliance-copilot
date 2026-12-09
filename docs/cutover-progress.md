@@ -165,17 +165,19 @@ place:
 - `app/services/storage.py` is the single backend selector.
 - `app/api/change_impact.py` now uses `ImpactReportStore` instead of direct SQL.
 - `app/api/evidence_investigations.py` now uses `EvidenceInvestigationStore`.
+- `app/api/control_monitoring.py` and `monitor_jobs.py` now use
+  `ControlMonitoringStore`.
 - SQLite and Postgres adapters cover create/list/get/review with atomic audit.
-- `impact_reports` and `evidence_investigations` are in the Postgres core schema
-  and relational migration.
-- API-level tests confirm the switch routes both domains to Postgres.
+- `impact_reports`, `evidence_investigations`, `control_monitors`,
+  `control_remediations` and `monitor_alerts` are in the Postgres core schema and
+  relational migration.
+- API-level tests confirm the switch routes all wired domains to Postgres.
 
 The switch defaults to `sqlite`. **Do not enable `postgres` yet:** the audit
 found SQLite-only domains that still have no Postgres adapter.
 
 ## Remaining SQLite-only domains
 
-- control monitors, remediations, alerts and scan state
 - auditor-room access
 - any control-monitoring integration still reading SQLite directly
 

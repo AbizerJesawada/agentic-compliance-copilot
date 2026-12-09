@@ -4,6 +4,7 @@ import os
 import sqlite3
 import unittest
 from contextlib import closing
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -13,6 +14,7 @@ from app.services import audit_trail, control_review, document_registry, user_fe
 from app.services.agent_run_store import SQLiteAgentRunStore
 from app.services.assurance_record_store import SQLiteAssuranceRecordStore
 from app.services.auth_store import SQLiteIdentityStore
+from app.services.control_monitoring_store import SQLiteControlMonitoringStore
 from app.services.document_job_store import SQLiteDocumentJobStore
 from app.services.document_registry_store import SQLiteDocumentRegistry
 from app.services.evidence_investigation_store import SQLiteEvidenceInvestigationStore
@@ -110,6 +112,20 @@ class RelationalMigrationTests(unittest.TestCase):
             "finding": "supported",
             "evidence": [{"quote": "Synthetic evidence"}],
         }, ["doc-1"])
+        monitoring = SQLiteControlMonitoringStore()
+        monitor = monitoring.create_monitor(
+            "Access review", "investigation-1", None, 30, "alice",
+        )
+        monitoring.open_remediation(
+            monitor["id"], "Repair the process",
+            (datetime.now(timezone.utc) + timedelta(days=7)).date(), "alice",
+        )
+        now = datetime.now(timezone.utc)
+        monitoring.claim_scan("seed-lease", now + timedelta(minutes=10), now)
+        monitoring.complete_scan(
+            "seed-lease", now + timedelta(minutes=5),
+            {(monitor["id"], "doc-1", "missing")},
+        )
         messaging = SQLiteMessagingStore()
         messaging.save_conversation_turn("session-1", "Question", "Answer", "alice")
         messaging.save_answer_feedback("session-1", "Question", True, "alice", "useful")

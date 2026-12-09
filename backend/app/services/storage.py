@@ -8,6 +8,10 @@ adapters; this module is the single place future domains plug into.
 from __future__ import annotations
 
 from app.core.config import settings
+from app.services.control_monitoring_store import (
+    PostgresControlMonitoringStore,
+    SQLiteControlMonitoringStore,
+)
 from app.services.evidence_investigation_store import (
     PostgresEvidenceInvestigationStore,
     SQLiteEvidenceInvestigationStore,
@@ -36,3 +40,9 @@ def evidence_investigation_store():
     if backend() == "postgres":
         return PostgresEvidenceInvestigationStore(postgres_url())
     return SQLiteEvidenceInvestigationStore()
+
+
+def control_monitoring_store():
+    if backend() == "postgres":
+        return PostgresControlMonitoringStore(postgres_url())
+    return SQLiteControlMonitoringStore()

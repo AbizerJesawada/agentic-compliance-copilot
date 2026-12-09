@@ -29,6 +29,7 @@ class TableSpec:
     columns: tuple[str, ...]
     key: tuple[str, ...]
     timestamps: tuple[str, ...] = ()
+    dates: tuple[str, ...] = ()
     json_columns: tuple[str, ...] = ()
     booleans: tuple[str, ...] = ()
     sequence: str | None = None
@@ -96,6 +97,28 @@ SPECS: dict[str, TableSpec] = {
         ("id",),
         timestamps=("created_at", "reviewed_at"),
         json_columns=("data",),
+    ),
+    "control_monitors": TableSpec(
+        "control_monitors",
+        ("id", "control_name", "baseline_id", "impact_id", "max_age_days", "created_at"),
+        ("id",),
+        timestamps=("created_at",),
+    ),
+    "control_remediations": TableSpec(
+        "control_remediations",
+        (
+            "id", "monitor_id", "opened_at", "plan", "due_on", "verification_id",
+            "closed_at", "note", "reviewer",
+        ),
+        ("id",),
+        timestamps=("opened_at", "closed_at"),
+        dates=("due_on",),
+    ),
+    "monitor_alerts": TableSpec(
+        "monitor_alerts",
+        ("monitor_id", "subject", "kind", "opened", "resolved"),
+        ("monitor_id", "subject", "kind"),
+        timestamps=("opened", "resolved"),
     ),
     "answer_feedback": TableSpec(
         "answer_feedback",
@@ -181,12 +204,26 @@ def _as_datetime(value: Any) -> datetime | None:
     return result.astimezone(timezone.utc)
 
 
+def _as_date(value: Any):
+    from datetime import date
+
+    if value is None:
+        return None
+    if isinstance(value, date) and not isinstance(value, datetime):
+        return value
+    if isinstance(value, datetime):
+        return value.date()
+    return date.fromisoformat(str(value).strip()[:10])
+
+
 def _canonical(spec: TableSpec, row: dict) -> dict:
     result: dict[str, Any] = {}
     for column in spec.columns:
         value = row[column]
         if column in spec.timestamps:
             value = None if value is None else _as_datetime(value).isoformat()
+        elif column in spec.dates:
+            value = None if value is None else _as_date(value).isoformat()
         elif column in spec.json_columns:
             if value is not None and isinstance(value, str):
                 value = json.loads(value)
@@ -299,6 +336,8 @@ def _target_values(spec: TableSpec, row: dict):
         value = row[column]
         if column in spec.timestamps:
             value = _as_datetime(value)
+        elif column in spec.dates:
+            value = _as_date(value)
         elif column in spec.json_columns:
             if isinstance(value, str):
                 value = json.loads(value)

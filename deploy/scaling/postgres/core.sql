@@ -214,6 +214,52 @@ CREATE INDEX IF NOT EXISTS investigations_by_owner
 CREATE INDEX IF NOT EXISTS investigations_recent
     ON evidence_investigations (created_at DESC, id);
 
+CREATE TABLE IF NOT EXISTS control_monitors (
+    id TEXT PRIMARY KEY,
+    control_name TEXT NOT NULL,
+    baseline_id TEXT NOT NULL UNIQUE,
+    impact_id TEXT,
+    max_age_days INTEGER NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS control_monitors_recent
+    ON control_monitors (created_at DESC, id);
+
+CREATE TABLE IF NOT EXISTS control_remediations (
+    id TEXT PRIMARY KEY,
+    monitor_id TEXT NOT NULL,
+    opened_at TIMESTAMPTZ NOT NULL,
+    plan TEXT NOT NULL,
+    due_on DATE NOT NULL,
+    verification_id TEXT UNIQUE,
+    closed_at TIMESTAMPTZ,
+    note TEXT,
+    reviewer TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_open_remediation
+    ON control_remediations (monitor_id) WHERE closed_at IS NULL;
+CREATE INDEX IF NOT EXISTS monitor_remediations
+    ON control_remediations (monitor_id, opened_at DESC);
+
+CREATE TABLE IF NOT EXISTS monitor_alerts (
+    monitor_id TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    opened TIMESTAMPTZ NOT NULL,
+    resolved TIMESTAMPTZ,
+    PRIMARY KEY (monitor_id, subject, kind)
+);
+CREATE INDEX IF NOT EXISTS monitor_alerts_open
+    ON monitor_alerts (resolved, opened DESC, monitor_id);
+
+CREATE TABLE IF NOT EXISTS monitor_scan (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    due TIMESTAMPTZ NOT NULL DEFAULT now(),
+    lease TEXT,
+    lease_until TIMESTAMPTZ,
+    failures INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS agent_runs (
     id TEXT PRIMARY KEY,
     owner TEXT NOT NULL,

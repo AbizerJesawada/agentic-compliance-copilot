@@ -1,0 +1,47 @@
+name: Cutover control wiring
+
+on:
+  pull_request:
+    paths:
+      - "backend/app/api/control_monitoring.py"
+      - "backend/app/services/control_monitoring_store.py"
+      - "backend/app/services/monitor_jobs.py"
+      - "backend/app/services/storage.py"
+      - "backend/tests/test_control_monitoring_store_contract.py"
+      - "backend/app/services/postgres_migration.py"
+      - "backend/requirements-scaling.txt"
+      - "deploy/scaling/postgres/core.sql"
+      - ".github/workflows/cutover-control.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  control-wiring:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: compliance
+          POSTGRES_PASSWORD: compliance-dev-only
+          POSTGRES_DB: compliance
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U compliance -d compliance"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: python -m pip install python-dotenv==1.2.2 langchain-core==1.4.8 langchain-google-genai==4.2.7 -r backend/requirements-scaling.txt
+      - run: python -m unittest tests.test_control_monitoring_store_contract tests.test_cutover_migration -v
+        working-directory: backend
+        env:
+          COMPLIANCE_TEST_POSTGRES_URL: postgresql://compliance:compliance-dev-only@127.0.0.1:5432/compliance
