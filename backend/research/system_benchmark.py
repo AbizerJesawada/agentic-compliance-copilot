@@ -25,6 +25,7 @@ import statistics
 import sys
 import tempfile
 import time
+import tracemalloc
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
@@ -145,6 +146,28 @@ def fusion_benchmark(corpus: list[str], queries: list[str], candidates: int = 40
     }
 
 
+def memory_benchmark(corpus: list[str], queries: list[str], candidates: int = 40) -> dict:
+    idf = inverse_document_frequency(corpus)
+    query = queries[0]
+    tracemalloc.start()
+    weighted_lexical_score(query, corpus[0], idf)
+    bm25_scores(query, corpus)
+    _, exact_peak = tracemalloc.get_traced_memory()
+    tracemalloc.reset_peak()
+    matches = [
+        {"text": corpus[(hash(query) + offset) % len(corpus)], "distance": 0.1 + offset / 100}
+        for offset in range(candidates)
+    ]
+    fuse_matches(query, matches, top_k=5, use_rerank=False)
+    _, fusion_peak = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    return {
+        "corpus_documents": len(corpus),
+        "exact_lexical_peak_mb": round(exact_peak / (1024 * 1024), 2),
+        "fusion_peak_mb": round(fusion_peak / (1024 * 1024), 2),
+    }
+
+
 def obligation_benchmark(clauses: int = 200, seed: int = 5) -> dict:
     rng = random.Random(seed)
     lines = ["Long Policy"]
@@ -237,6 +260,7 @@ def main() -> None:
             "benchmark": "System performance and recovery",
             "python": sys.version.split()[0],
             "retrieval": retrieval_benchmark(corpus, queries),
+            "memory": memory_benchmark(corpus, queries),
             "fusion": fusion_benchmark(corpus, queries),
             "obligations": obligation_benchmark(),
             "concurrency": concurrency_benchmark(),

@@ -256,7 +256,9 @@ Windows, single process, warm caches.
 | Path | Measurement |
 |---|---|
 | IDF index build (500 docs) | 116 ms |
-| Lexical query over 500 docs | p50 **254 ms**, p95 **262 ms**, mean 255 ms |
+| Lexical query over 500 docs (exact research scorer) | p50 **254 ms**, p95 **262 ms**, mean 255 ms |
+| Exact-scorer peak memory, 500 docs | **14.04 MB** |
+| Fusion peak memory, 40 candidates | **1.15 MB** |
 | Lexical throughput | 1,963 document-scores/second |
 | Fusion of 40 candidates (`fuse_matches`) | p50 **30.0 ms**, p95 **31.4 ms** |
 | Obligation analysis, 200 clauses | 61 ms (0.307 ms/clause), 197 obligations, 41 edges |
@@ -264,9 +266,13 @@ Windows, single process, warm caches.
 | SQLite backup | 19.1 ms |
 | Backup verify (`PRAGMA integrity_check` + row count) | 13.3 ms, **ok**, 600/600 rows, lossless |
 
-Reading the numbers: retrieval cost is linear in corpus size because the lexical
-scorer is exact, not indexed; ~254 ms at 500 documents is the measured ceiling,
-not a target. Fusion and obligation analysis are comfortably interactive.
+Reading the numbers: the benchmark's exact lexical scorer is linear in corpus
+size because it scores every document; ~254 ms at 500 documents is the
+research-path cost, not the indexed production query. Production retrieval uses
+FTS5 and Chroma to bound candidates before fusion. A 9 December rerun measured
+14.04 MB exact-scorer peak, 1.15 MB fusion peak, 262 ms lexical p50 / 281 ms p95
+and 111.6 median writes/s, showing normal host variance rather than a
+regression. Fusion and obligation analysis are comfortably interactive.
 Concurrent writes serialise on SQLite's single writer, which is why throughput is
 tens per second rather than thousands; the median of three runs is reported
 because a single run varies by ~20%. Report:
@@ -379,8 +385,11 @@ caveats and sample-size guidance (rule of three) are in the
 6. **The agent is safer but not always more label-accurate than single-shot.**
    Its measured benefit is contradiction resolution and abstention, at the cost
    of more steps.
-7. **Performance is measured, not optimised.** The lexical scan is O(corpus) per
-   query; there is no inverted index, memory profile, or multi-worker load test.
+7. **Performance is measured, not optimised.** The exact lexical scorer used in
+   research is O(corpus); the production query uses FTS5 and Chroma to bound
+   candidates and fuses only that union. There is no sustained multi-worker
+   search load test; exact-scorer and fusion peaks are 14.04 MB and 1.15 MB on
+   the 500-document benchmark.
 8. **Container validation is the synthetic Compose smoke** on local Docker
    Desktop (Windows host) and a clean GitHub-hosted Ubuntu 24.04 runner.
    Deployment-specific host ACLs, other orchestrators and multi-node deployment

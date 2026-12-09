@@ -151,7 +151,8 @@ Live uvicorn smoke test (`httpx`, temp data dir, two real accounts):
   sets **1.0**. Full first-run → fix history in [Evaluation](evaluation.md).
 - System benchmark: retrieval p95 **262 ms** over 500 docs; fusion p95 **31.4 ms**;
   obligation analysis **61 ms / 200 clauses**; **71.5 writes/s** median at 8
-  workers; backup/restore **lossless**, integrity `ok`.
+  workers; exact-scorer peak **14.04 MB**, fusion peak **1.15 MB**; backup/restore
+  **lossless**, integrity `ok`.
 - Agent benchmark: safe verdict accuracy **1.0 vs 0.9286**; contradiction
   detection **1/1 vs 0/1**; exact accuracy 0.8571 vs 0.9286.
 - ContractNLI test: weighted **0.4364** span recall@4; shipped fusion **0.4293**.
@@ -170,7 +171,7 @@ reach a target.
 | 3 | LLM engineering | 8 | 8 | Trained NLI macro-F1 0.6523; zero-shot below majority; provider fallback and input screening. Contradiction precision 0.41; no independent error annotation. |
 | 4 | Code quality | 7 | 8 | `documents.py` 916 → ~699 lines, pipeline/report modules extracted; frontend static analysis clean; backend Ruff E4/E7/E9/F correctness gate added. No backend type checker; router still large. |
 | 5 | Project organization | 8 | 8 | Workflow modules, sample-data benchmarks, reproducible commands, honest docs. Fresh Ubuntu 24.04 CI smoke passes; no manual production-like deployment walkthrough. |
-| 6 | Performance | 7 | 8 | Measured p50/p95 for retrieval (254/262 ms over 500 docs), fusion (30.0/31.4 ms), and 200-clause analysis (61 ms). No memory profile or inverted index; cost is O(corpus) per query. |
+| 6 | Performance | 7 | 8 | Measured p50/p95 for the exact research scorer (254/262 ms over 500 docs), fusion (30.0/31.4 ms), and 200-clause analysis (61 ms); peaks 14.04 MB/1.15 MB. Production queries use FTS5 + Chroma candidate bounds, not a corpus scan. No sustained multi-worker search load test. |
 | 7 | Reliability | 8 | 9 | Atomic reviews, audit rollback, monitor retry, index recovery, readiness fail-closed, NLI degradation, and a measured lossless SQLite backup/restore with integrity check. No deployed fault injection. |
 | 8 | Security | 7 | 8 | scrypt + dummy hash, throttling, audited logins, role/owner checks, security headers, path containment tests. No independent threat-model review or deployed isolation retest. |
 | 9 | Scalability | 5 | 7 | 600-document retrieval test, measured 8-worker write throughput (71.5/s median, 0 errors), bounded fusion, and a 4-worker HTTP probe passing at 6 concurrent uploads after the model-warm fix. SQLite single-writer and the in-process limiter still cap multi-replica scaling. |
@@ -219,7 +220,9 @@ testable:
   default was not re-tuned on test data.
 - Trained NLI contradiction precision is 0.41; NLI is off by default.
 - The agent is safer but not always more label-accurate than single-shot.
-- Performance is measured, not optimised; retrieval is O(corpus) per query.
+- Performance is measured, not optimised; the exact research scorer is O(corpus),
+  while production retrieval uses FTS5 and Chroma candidate bounds. There is no
+  sustained multi-worker search load test.
 - Container validation is a synthetic Compose smoke on local Docker Desktop and
   a clean GitHub-hosted Ubuntu 24.04 runner; deployment-specific host ACLs,
   other orchestrators and multi-node deployment are unverified.
