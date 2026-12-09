@@ -82,11 +82,36 @@ python -m unittest tests.test_file_migration -v
 
 CI: `.github/workflows/cutover-files.yml` runs the file migration against Moto.
 
+## Completed search rebuild slice
+
+`app/services/search_rebuild.py` rebuilds both Postgres indexes from current
+registered chunks:
+
+- rejects superseded or non-indexed documents before touching the target
+- validates every chunks file and chunk id before reset
+- truncates stale lexical/dense rows, then inserts the current registry state
+- computes embeddings through an injected batch function
+- verifies lexical and dense row counts and checks for orphan dense rows
+- preserves the shipped chunk-id and metadata shape, including document version
+
+The embedding callable is injected so the migration does not load the model
+itself. Application embedding wiring is still separate.
+
+```bash
+docker compose -f deploy/scaling/docker-compose.yml up -d pgvector
+cd backend
+COMPLIANCE_TEST_PGVECTOR_URL=postgresql://compliance:compliance-dev-only@127.0.0.1:55433/compliance \
+python -m unittest tests.test_search_rebuild -v
+```
+
+CI: `.github/workflows/cutover-search.yml` runs the rebuild against
+`pgvector/pgvector:pg17`.
+
 ## Not started
 
 - Any application wiring or backend switch.
-- Search-index rebuild and superseded-version verification.
 - Registry path rewrite and object-storage read path.
+- Application embedding/query wiring for the rebuilt indexes.
 - Rollback drill.
 - Deployment and proof.
 
@@ -98,9 +123,9 @@ Postgres has no equivalent file path. The relational migration copies
 before cutover.
 
 The relational migration copies relational rows only. Files are copied by the
-file migration slice, but search indexes and Redis quotas are rebuilt or migrated
-by later slices. Object keys are content-addressed; orphan cleanup after a
-failed or repeated migration is not implemented.
+file migration slice, and search indexes are rebuilt by the search slice. Redis
+quotas are rebuilt or migrated by later slices. Object keys are content-addressed;
+orphan cleanup after a failed or repeated migration is not implemented.
 
 ## Rule for this branch
 
