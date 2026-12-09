@@ -167,6 +167,7 @@ place:
 - `app/api/evidence_investigations.py` now uses `EvidenceInvestigationStore`.
 - `app/api/control_monitoring.py` and `monitor_jobs.py` now use
   `ControlMonitoringStore`.
+- Document registry functions dispatch to `PostgresDocumentRegistry`.
 - SQLite and Postgres adapters cover create/list/get/review with atomic audit.
 - `impact_reports`, `evidence_investigations`, `control_monitors`,
   `control_remediations` and `monitor_alerts` are in the Postgres core schema and
@@ -180,7 +181,13 @@ found SQLite-only domains that still have no Postgres adapter.
 
 - auditor-room service/API wiring (access-row adapter is now ported)
 - assurance-record API wiring used by auditor-room and other assurance surfaces
-- any control-monitoring integration still reading SQLite directly
+- control reviews
+- obligation reports
+- conversations and feedback
+- agent runs
+- risk reports
+- document jobs and worker
+- search/retrieval and file/object-storage read paths
 
 These must be ported before the single switch can be enabled without splitting
 state or audit.
