@@ -59,6 +59,32 @@ python -m unittest tests.test_identity_store_contract tests.test_auth_postgres -
 ```
 
 
+## Step 3 status (branch `scaling/multi-replica`)
+
+Implemented on the branch:
+
+- `app/core/workflow_limits.py` adds `RedisWorkflowLimiter`: one Lua script
+  prunes, checks every bucket, then records every reservation or none.
+  Release, expiry, `blocked_for` and `clear` preserve the SQLite semantics.
+- `COMPLIANCE_RATE_LIMIT_BACKEND=redis` and `COMPLIANCE_REDIS_URL` select it;
+  selecting Redis without a URL or with an unreachable server fails closed.
+  SQLite remains the default.
+- `tests/test_rate_limit_redis.py` covers reserve/release, multi-bucket atomicity,
+  expiry, non-recording checks, clearing and concurrent reservations.
+- `.github/workflows/scaling-rate-limit.yml` runs the contract against Redis 7.
+
+Still local: registry, audit, obligations, assurance records, Chroma and the
+index lease. This step moves only quotas; it is not a multi-replica deployment.
+
+```bash
+docker compose -f deploy/scaling/docker-compose.yml up -d redis
+cd backend
+COMPLIANCE_RATE_LIMIT_BACKEND=redis \
+COMPLIANCE_REDIS_URL=redis://127.0.0.1:56379/0 \
+COMPLIANCE_TEST_REDIS_URL=redis://127.0.0.1:56379/0 \
+python -m unittest tests.test_rate_limit_redis -v
+```
+
 ## Target shape
 
 | Concern | Current | Multi-replica target |

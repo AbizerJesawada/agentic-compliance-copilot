@@ -5,9 +5,11 @@ The original in-memory class remains available for isolated/custom-clock tests.
 """
 
 from collections import deque
+from hashlib import sha256
 from math import ceil
 from threading import Lock
-from time import monotonic
+from time import monotonic, time
+from uuid import uuid4
 
 WINDOW_SECONDS = 60
 
@@ -146,4 +148,126 @@ class SQLiteWorkflowLimiter:
             db.execute("DELETE FROM rate_limit_events WHERE bucket=? AND operation=?", (username, operation))
 
 
-workflow_limiter = SQLiteWorkflowLimiter()
+class _RedisEvents:
+    """Compatibility reset hook for callers that previously cleared requests."""
+
+    def __init__(self, limiter: "RedisWorkflowLimiter"):
+        self.limiter = limiter
+
+    def clear(self):
+        keys = list(self.limiter.client.scan_iter(match=REDIS_PREFIX + "*", count=500))
+        if keys:
+            self.limiter.client.delete(*keys)
+
+
+REDIS_PREFIX = "compliance:limit:"
+REDIS_RESERVE = """
+local now = tonumber(ARGV[1])
+local window = tonumber(ARGV[2])
+local record = ARGV[3] == '1'
+local n = #KEYS
+local retry = 0
+for i = 1, n do
+  local key = KEYS[i]
+  local limit = tonumber(ARGV[3 + i])
+  redis.call('ZREMRANGEBYSCORE', key, '-inf', now - window)
+  local count = redis.call('ZCARD', key)
+  if count >= limit then
+    local oldest = redis.call('ZRANGE', key, 0, 0, 'WITHSCORES')
+    local wait = 1
+    if oldest[2] then
+      wait = math.ceil(tonumber(oldest[2]) + window - now)
+      if wait < 1 then wait = 1 end
+    end
+    if wait > retry then retry = wait end
+  end
+end
+if retry > 0 or not record then
+  return {retry, {}}
+end
+local ids = {}
+for i = 1, n do
+  local member = ARGV[3 + n + i]
+  redis.call('ZADD', KEYS[i], now, member)
+  redis.call('EXPIRE', KEYS[i], window + 5)
+  table.insert(ids, KEYS[i] .. '|' .. member)
+end
+return {0, ids}
+"""
+
+
+class RedisWorkflowLimiter:
+    """Atomic multi-bucket windows shared by independent API replicas.
+
+    ``reserve`` is one Lua script: prune, check every limit, then append every
+    reservation or none. ``release`` removes the reservations owned by a
+    successful login. A Redis outage fails the request rather than silently
+    falling back to per-process quotas.
+    """
+
+    def __init__(self, url: str, clock=time):
+        try:
+            import redis
+        except ImportError as error:
+            raise RuntimeError(
+                "redis is required for the Redis rate-limit backend. "
+                "Install backend/requirements-scaling.txt."
+            ) from error
+        self.clock = clock
+        self.lock = Lock()
+        self.client = redis.Redis.from_url(url, decode_responses=True)
+        try:
+            self.client.ping()
+        except Exception as error:
+            raise RuntimeError("Redis rate-limit backend is unavailable") from error
+        self.requests = _RedisEvents(self)
+
+    @staticmethod
+    def _key(bucket: str, operation: str) -> str:
+        digest = sha256(f"{bucket}\x00{operation}".encode()).hexdigest()
+        return REDIS_PREFIX + digest
+
+    def reserve(self, buckets: list[tuple[str, str, int]], *, record=True):
+        if any(limit <= 0 for _, _, limit in buckets):
+            raise ValueError("Rate limit must be positive")
+        now = self.clock()
+        keys = [self._key(bucket, operation) for bucket, operation, _ in buckets]
+        members = [uuid4().hex for _ in buckets]
+        arguments = [now, WINDOW_SECONDS, "1" if record else "0"]
+        arguments.extend(limit for _, _, limit in buckets)
+        arguments.extend(members)
+        result = self.client.eval(REDIS_RESERVE, len(keys), *keys, *arguments)
+        retry = int(result[0])
+        reservations = [str(item) for item in (result[1] or [])]
+        return retry, reservations
+
+    def release(self, reservations):
+        if not reservations:
+            return
+        pipeline = self.client.pipeline(transaction=False)
+        for item in reservations:
+            key, _, member = item.rpartition("|")
+            pipeline.zrem(key, member)
+        pipeline.execute()
+
+    def blocked_for(self, username, operation, limit):
+        return self.reserve([(username, operation, limit)], record=False)[0]
+
+    def record(self, username, operation, limit):
+        return self.reserve([(username, operation, limit)])[0]
+
+    retry_after = record
+
+    def clear(self, username, operation):
+        self.client.delete(self._key(username, operation))
+
+
+def create_workflow_limiter():
+    from app.core.config import settings
+
+    if settings.rate_limit_backend == "redis":
+        return RedisWorkflowLimiter(settings.redis_url)
+    return SQLiteWorkflowLimiter()
+
+
+workflow_limiter = create_workflow_limiter()

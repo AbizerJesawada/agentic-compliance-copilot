@@ -74,6 +74,8 @@ class Settings:
     max_conversation_messages: int = field(default_factory=lambda: _int("COMPLIANCE_MAX_CONVERSATION_MESSAGES", 200))
     identity_backend: str = field(default_factory=lambda: os.getenv("COMPLIANCE_IDENTITY_BACKEND", "sqlite").strip().lower())
     postgres_url: str = field(default_factory=lambda: os.getenv("COMPLIANCE_POSTGRES_URL", "").strip())
+    rate_limit_backend: str = field(default_factory=lambda: os.getenv("COMPLIANCE_RATE_LIMIT_BACKEND", "sqlite").strip().lower())
+    redis_url: str = field(default_factory=lambda: os.getenv("COMPLIANCE_REDIS_URL", "").strip())
 
     def __post_init__(self) -> None:
         if self.environment not in {"development", "test", "staging", "production"}:
@@ -91,6 +93,10 @@ class Settings:
             raise ValueError("COMPLIANCE_IDENTITY_BACKEND must be sqlite or postgres")
         if self.identity_backend == "postgres" and not self.postgres_url:
             raise ValueError("COMPLIANCE_POSTGRES_URL is required when the Postgres identity backend is selected")
+        if self.rate_limit_backend not in {"sqlite", "redis"}:
+            raise ValueError("COMPLIANCE_RATE_LIMIT_BACKEND must be sqlite or redis")
+        if self.rate_limit_backend == "redis" and not self.redis_url:
+            raise ValueError("COMPLIANCE_REDIS_URL is required when the Redis rate-limit backend is selected")
         if not self.cors_origins or any(
             urlsplit(origin).scheme not in {"http", "https"}
             or not urlsplit(origin).netloc

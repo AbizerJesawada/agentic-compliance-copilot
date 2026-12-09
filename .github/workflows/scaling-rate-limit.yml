@@ -1,0 +1,39 @@
+name: Scaling Redis limiter
+
+on:
+  pull_request:
+    paths:
+      - "backend/app/core/workflow_limits.py"
+      - "backend/app/core/config.py"
+      - "backend/tests/test_rate_limit_redis.py"
+      - "backend/requirements-scaling.txt"
+      - ".github/workflows/scaling-rate-limit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  redis-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: python -m pip install python-dotenv==1.2.2 -r backend/requirements-scaling.txt
+      - run: python -m unittest tests.test_rate_limit_redis -v
+        working-directory: backend
+        env:
+          COMPLIANCE_TEST_REDIS_URL: redis://127.0.0.1:6379/0
