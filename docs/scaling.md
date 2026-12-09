@@ -133,6 +133,29 @@ COMPLIANCE_TEST_POSTGRES_URL=postgresql://compliance:compliance-dev-only@127.0.0
 python -m unittest tests.test_review_store_contract -v
 ```
 
+## Step 4c-1 status (branch `scaling/multi-replica`)
+
+Implemented on the branch:
+
+- The Postgres core schema now includes `documents` with owner/version/status
+  fields and the same owner/filename indexes.
+- `app/services/document_registry_store.py` provides `SQLiteDocumentRegistry`
+  and `PostgresDocumentRegistry`. Both preserve saved-filename idempotency,
+  version assignment, supersession, current/history filtering, deletion splicing
+  and the recovery audit entry.
+- `.github/workflows/scaling-registry-contract.yml` runs both adapters against
+  Postgres 17.
+
+The registry adapters are **not wired into the API**. Conversations, feedback
+and assurance records remain SQLite, so the application is still single-host.
+
+```bash
+docker compose -f deploy/scaling/docker-compose.yml up -d postgres
+cd backend
+COMPLIANCE_TEST_POSTGRES_URL=postgresql://compliance:compliance-dev-only@127.0.0.1:55432/compliance \
+python -m unittest tests.test_document_registry_contract -v
+```
+
 ## Target shape
 
 | Concern | Current | Multi-replica target |

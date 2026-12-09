@@ -3,6 +3,26 @@
 -- Timestamps are TIMESTAMPTZ and JSON payloads are JSONB so decisions and their
 -- audit entries can commit in one PostgreSQL transaction.
 
+CREATE TABLE IF NOT EXISTS documents (
+    id TEXT PRIMARY KEY,
+    owner TEXT NOT NULL,
+    original_filename TEXT NOT NULL,
+    saved_filename TEXT,
+    file_path TEXT NOT NULL,
+    extracted_text_path TEXT NOT NULL,
+    chunks_path TEXT,
+    size_bytes INTEGER NOT NULL DEFAULT 0,
+    character_count INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'uploaded',
+    version INTEGER NOT NULL DEFAULT 1,
+    created_at TIMESTAMPTZ NOT NULL,
+    superseded_by TEXT
+);
+CREATE INDEX IF NOT EXISTS documents_owner
+    ON documents (owner, created_at DESC);
+CREATE INDEX IF NOT EXISTS documents_filename
+    ON documents (owner, original_filename, version DESC);
+
 CREATE TABLE IF NOT EXISTS audit_events (
     sequence BIGSERIAL PRIMARY KEY,
     id TEXT NOT NULL UNIQUE,
