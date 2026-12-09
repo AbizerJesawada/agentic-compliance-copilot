@@ -1,0 +1,4 @@
+# Optional drivers for the scaling branch. The main CI does not install these.
+# The default application path remains SQLite-only until the adapters land.
+psycopg[binary]>=3.2,<4
+redis>=5,<8

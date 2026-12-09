@@ -1,14 +1,35 @@
 # Scaling beyond one host
 
-This is a migration plan, not an implementation. The shipped system is
-single-host by design: SQLite in WAL mode holds workspace state, sessions,
-quotas, leases and audit; FTS5 supplies lexical candidates; Chroma is embedded;
-uploads live on a local volume. That is appropriate for the supervised synthetic
-pilot and is **not** a multi-replica deployment.
+This is a migration plan. The first foundation slice lives on the
+`scaling/multi-replica` branch; the shipped `main` system remains single-host by
+design: SQLite in WAL mode holds workspace state, sessions, quotas, leases and
+audit; FTS5 supplies lexical candidates; Chroma is embedded; uploads live on a
+local volume. That is appropriate for the supervised synthetic pilot and is
+**not** a multi-replica deployment.
 
 Do not half-migrate. A partial move (for example Redis only for quotas while
 sessions and leases stay in SQLite) still leaves a single point of failure and
 can create split-brain quota or audit behaviour.
+
+## Step 1 status (branch `scaling/multi-replica`)
+
+Implemented on the branch, not merged to `main`:
+
+- `backend/tests/test_storage_contract.py` freezes atomic rollback, serialized
+  writers, idempotent migrations and the restore access-reset gate.
+- `deploy/scaling/docker-compose.yml` starts disposable Postgres 17 and Redis 7
+  on ports 55432/56379 with development-only credentials.
+- `backend/requirements-scaling.txt` pins the optional drivers.
+
+The application does **not** select Postgres or Redis yet. The next step is a
+repository contract for users and sessions, then a Postgres adapter and its
+contract tests. Start the infrastructure with:
+
+```bash
+docker compose -f deploy/scaling/docker-compose.yml up -d
+cd backend && python -m unittest tests.test_storage_contract -v
+```
+
 
 ## Target shape
 
