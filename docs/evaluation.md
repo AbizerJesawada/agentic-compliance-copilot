@@ -272,6 +272,31 @@ tens per second rather than thousands; the median of three runs is reported
 because a single run varies by ~20%. Report:
 `backend/evaluation_reports/system-benchmark.json`.
 
+## Multi-worker HTTP probe
+
+`backend/research/multiworker_probe.py` starts a disposable one-host Uvicorn
+deployment with shared SQLite state, logs in distinct users, uploads synthetic
+text files, runs concurrent searches and health checks, and records a reviewer
+decision. It is not a multi-host deployment test.
+
+Measured on 9 December 2026, Windows, 4 workers, 4 analysts, warm model cache,
+two runs:
+
+| Path | Result |
+|---|---|
+| Worker startup | 35.5–36.0 s |
+| Uploads | **4/4**, p50 1.95–2.16 s, p95 2.45–2.65 s |
+| Searches | **40/40**, p50 206–342 ms, p95 998–1,279 ms |
+| Health checks | **100/100**, p95 25.9–36.8 ms |
+| Reviewer decision | accepted |
+| Worker-log warnings | none |
+
+Boundary: raising to 6 simultaneous cold uploads passed twice and timed out
+twice during the first uploads on the same host. The measured stable ingestion
+concurrency is therefore **4**; searches and health stayed green in the
+successful six-user runs. This does not test multiple hosts, a shared external
+database or a distributed limiter.
+
 ## Full backend test suite
 
 ```bash

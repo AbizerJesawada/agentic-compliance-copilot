@@ -187,6 +187,8 @@ $env:COMPLIANCE_REAL_BROWSER_TESTS="1"
 npm run test:e2e
 # Optional Docker runtime smoke (from repo root; requires a running engine)
 python -B backend/scripts/docker_assurance_smoke.py
+# Optional multi-worker HTTP probe (disposable; 4 workers by default)
+python -B backend/research/multiworker_probe.py
 ```
 
 The research harnesses under `backend/research/` reproduce the retrieval and
