@@ -291,6 +291,28 @@ COMPLIANCE_TEST_POSTGRES_URL=postgresql://compliance:compliance-dev-only@127.0.0
 python -m unittest tests.test_postgres_lexical_contract -v
 ```
 
+## Step 5b status (branch `scaling/multi-replica`)
+
+Implemented on the branch:
+
+- `deploy/scaling/postgres/dense.sql` enables pgvector and creates a
+  `chunk_embeddings` table with an HNSW cosine index.
+- `app/services/postgres_dense.py` provides 384-dimensional upsert,
+  delete-by-id and cosine nearest-neighbour search.
+- Local Compose exposes pgvector on port 55433; the CI workflow uses the
+  pgvector Postgres image.
+
+Not implemented: RRF wiring between lexical and dense channels, model
+embedding generation against the new store, object storage and the application
+cutover. Both search adapters are unwired.
+
+```bash
+docker compose -f deploy/scaling/docker-compose.yml up -d pgvector
+cd backend
+COMPLIANCE_TEST_PGVECTOR_URL=postgresql://compliance:compliance-dev-only@127.0.0.1:55433/compliance \
+python -m unittest tests.test_postgres_dense_contract -v
+```
+
 ## Target shape
 
 | Concern | Current | Multi-replica target |
