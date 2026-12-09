@@ -258,7 +258,7 @@ and request IDs.
 | Path traversal | `require_data_path` rejects NUL/`..` before resolving and checks containment; registry-owned paths |
 | Malicious upload | Extension allow-list, 10 MiB limit, extraction failure retains source for retry |
 | Data exfiltration | No secrets in browser; server-only provider/GitHub credentials; redacted auditor rooms |
-| Repudiation | Audit events with request IDs; atomic decision + audit |
+| Repudiation | Audit events record actor, action, timestamp and details; request logs carry request IDs; decisions and audit commit atomically |
 | DoS | Workflow quotas, login throttles, bounded candidates, index lease timeout |
 | Supply chain | Pinned direct dependencies, Ruff gate, CodeQL, grouped Dependabot |
 | Prompt injection | Documents are data, not instructions; citation enforcement and bounded agent; residual risk is documented |
@@ -326,7 +326,7 @@ the single-host design as highly available.
 | Obligation analysis, 200 clauses | 61 ms |
 | Concurrent SQLite writes, 8 workers | 71.5 writes/s median, 0 errors |
 | 4-worker / 6-user HTTP probe | 6/6 uploads, 60/60 searches, 100/100 health; p95 2.28 s / 2.40 s / 24.5 ms |
-| Recovery rehearsal | 12 files / 472 KB, 18.58 s restore+restart (not an RTO) |
+| Recovery rehearsal | 12 files / 472 KB, 18.58 s latest restore+restart (not an RTO) |
 
 Production retrieval uses FTS5 and Chroma to bound candidates; the exact scorer
 is a research/evaluation path. There is no sustained multi-worker search load
