@@ -224,6 +224,28 @@ COMPLIANCE_TEST_POSTGRES_URL=postgresql://compliance:compliance-dev-only@127.0.0
 python -m unittest tests.test_obligation_report_store_contract -v
 ```
 
+## Step 4d-2 status (branch `scaling/multi-replica`)
+
+Implemented on the branch:
+
+- The Postgres core schema now includes `risk_reports`; `agent_runs` was already
+  present.
+- `agent_run_store.py` provides create/list/get/review persistence with owner
+  and reviewer visibility, audit entries and review conflicts.
+- `risk_report_store.py` provides save/list persistence with owner scoping.
+- `.github/workflows/scaling-agent-risk-contract.yml` runs both contracts
+  against Postgres 17.
+
+Still missing before cutover: document jobs, Chroma/index-lease and object
+storage. Nothing is wired; the app remains SQLite.
+
+```bash
+docker compose -f deploy/scaling/docker-compose.yml up -d postgres
+cd backend
+COMPLIANCE_TEST_POSTGRES_URL=postgresql://compliance:compliance-dev-only@127.0.0.1:55432/compliance \
+python -m unittest tests.test_agent_run_store_contract tests.test_risk_report_store_contract -v
+```
+
 ## Target shape
 
 | Concern | Current | Multi-replica target |

@@ -23,6 +23,15 @@ CREATE INDEX IF NOT EXISTS documents_owner
 CREATE INDEX IF NOT EXISTS documents_filename
     ON documents (owner, original_filename, version DESC);
 
+CREATE TABLE IF NOT EXISTS risk_reports (
+    id TEXT PRIMARY KEY,
+    owner TEXT NOT NULL,
+    analyzed_at TIMESTAMPTZ NOT NULL,
+    data JSONB NOT NULL
+);
+CREATE INDEX IF NOT EXISTS risk_reports_owner
+    ON risk_reports (owner, analyzed_at DESC);
+
 CREATE TABLE IF NOT EXISTS assurance_records (
     id TEXT PRIMARY KEY,
     kind TEXT NOT NULL,
