@@ -14,7 +14,7 @@ from app.api.access import CurrentUser
 from app.api.authentication import router
 from app.core import workspace_store
 from app.core.config import Settings
-from app.core.workflow_limits import SQLiteWorkflowLimiter
+from app.core.workflow_limits import SQLiteWorkflowLimiter, workflow_limiter
 from app.services import auth
 
 
@@ -24,6 +24,8 @@ class AuthHardeningTests(unittest.TestCase):
         self.enterContext(patch.object(workspace_store, "DATABASE_PATH", self.directory / "state.sqlite3"))
         self.enterContext(patch.object(auth, "USERS_FILE", self.directory / "users.json"))
         self.enterContext(patch("app.api.authentication.log_action"))
+        with workflow_limiter.lock:
+            workflow_limiter.requests.clear()
         auth.create_user("alice", "correct-horse-battery", "analyst")
         app = FastAPI()
         app.include_router(router)
