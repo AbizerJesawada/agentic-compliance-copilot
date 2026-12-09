@@ -10,12 +10,14 @@ gates before any wiring.
   Postgres.
 - Document registry: version assignment, supersession, current/history
   filtering and deletion splicing, on SQLite and Postgres.
+- Reviews and obligation reports: control approval, obligation report creation,
+  review decision, visibility and analysis round-trip, on both backends.
 
 CI: `.github/workflows/cutover-parity.yml` runs both against Postgres 17.
 
 ## Not started
 
-- Reviews, obligations, messaging, assurance, agent/risk, document jobs parity.
+- Messaging, assurance, agent/risk and document-jobs parity.
 - Any application wiring or backend switch.
 - Data migration/backfill, search/file migration, rollback drill.
 - Deployment and proof.
