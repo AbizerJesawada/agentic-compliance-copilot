@@ -181,6 +181,22 @@ CREATE INDEX IF NOT EXISTS obligation_reports_recent
 CREATE INDEX IF NOT EXISTS obligation_reports_owner
     ON obligation_reports (owner, created_at DESC);
 
+CREATE TABLE IF NOT EXISTS impact_reports (
+    id TEXT PRIMARY KEY,
+    owner TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending_review'
+        CHECK (status IN ('pending_review', 'reviewed', 'changes_requested')),
+    data JSONB NOT NULL,
+    reviewer TEXT,
+    reviewed_at TIMESTAMPTZ,
+    note TEXT
+);
+CREATE INDEX IF NOT EXISTS impact_reports_owner
+    ON impact_reports (owner, created_at DESC);
+CREATE INDEX IF NOT EXISTS impact_reports_recent
+    ON impact_reports (created_at DESC);
+
 CREATE TABLE IF NOT EXISTS agent_runs (
     id TEXT PRIMARY KEY,
     owner TEXT NOT NULL,

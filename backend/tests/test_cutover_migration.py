@@ -15,6 +15,7 @@ from app.services.assurance_record_store import SQLiteAssuranceRecordStore
 from app.services.auth_store import SQLiteIdentityStore
 from app.services.document_job_store import SQLiteDocumentJobStore
 from app.services.document_registry_store import SQLiteDocumentRegistry
+from app.services.impact_report_store import SQLiteImpactReportStore
 from app.services.messaging_store import SQLiteMessagingStore
 from app.services.obligation_report_store import SQLiteObligationReportStore
 from app.services.postgres_migration import SPECS, migrate_relational_state
@@ -99,6 +100,11 @@ class RelationalMigrationTests(unittest.TestCase):
             "source": {"file": "policy.txt"},
         }], "seed query")
         SQLiteObligationReportStore().create_report("alice", ANALYSIS, ["doc-1"])
+        SQLiteImpactReportStore().create_report("alice", {
+            "before": {"name": "old.txt"},
+            "after": {"name": "new.txt"},
+            "changes": [{"kind": "deadline", "evidence": [{"quote": "24 hours"}]}],
+        }, ["doc-1", "doc-2"])
         messaging = SQLiteMessagingStore()
         messaging.save_conversation_turn("session-1", "Question", "Answer", "alice")
         messaging.save_answer_feedback("session-1", "Question", True, "alice", "useful")

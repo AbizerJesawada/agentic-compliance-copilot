@@ -1,3 +1,4 @@
+import os
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,6 +10,10 @@ from app.core import workspace_store
 from app.main import app
 from app.services import audit_trail, auth
 from app.services.change_impact import ImpactLimit, analyze
+
+
+POSTGRES_URL = os.environ.get("COMPLIANCE_TEST_POSTGRES_URL", "")
+SCHEMA_PATH = Path(__file__).resolve().parents[2] / "deploy" / "scaling" / "postgres" / "core.sql"
 
 
 def document(identifier, text):
@@ -106,7 +111,7 @@ class ImpactApiTests(unittest.TestCase):
 
         review = {"decision": "reviewed", "note": "Check the internal reporting window."}
         self.assertEqual(self.client.post(endpoint + "/review", headers=self.headers("alice"), json=review).status_code, 403)
-        with patch("app.api.change_impact.append_audit", side_effect=RuntimeError("audit failed")):
+        with patch("app.services.impact_report_store.append_audit", side_effect=RuntimeError("audit failed")):
             with self.assertRaises(RuntimeError):
                 self.client.post(endpoint + "/review", headers=self.headers("robin"), json=review)
         self.assertEqual(self.client.get(endpoint, headers=self.headers("alice")).json()["status"], "pending_review")
@@ -115,6 +120,40 @@ class ImpactApiTests(unittest.TestCase):
         self.assertEqual(updated.json()["reviewer"], "robin")
         self.assertEqual(self.client.post(endpoint + "/review", headers=self.headers("robin"), json=review).status_code, 409)
         self.assertEqual([entry["action"] for entry in audit_trail.list_audit_entries()], ["impact.reviewed", "impact.created"])
+
+    @unittest.skipUnless(POSTGRES_URL, "set COMPLIANCE_TEST_POSTGRES_URL and install requirements-scaling")
+    def test_postgres_storage_backend(self):
+        import psycopg
+
+        with psycopg.connect(POSTGRES_URL) as connection:
+            connection.execute(SCHEMA_PATH.read_text(encoding="utf-8"))
+            connection.execute("TRUNCATE impact_reports, audit_events RESTART IDENTITY")
+        payload = {"before_id": "old", "after_id": "new", "policy_ids": ["policy"]}
+        with patch("app.services.storage.backend", return_value="postgres"), patch(
+            "app.services.storage.postgres_url", return_value=POSTGRES_URL,
+        ):
+            created = self.client.post(
+                "/change-impact", headers=self.headers("alice"), json=payload,
+            )
+            self.assertEqual(created.status_code, 201, created.text)
+            report = created.json()
+            reviewed = self.client.post(
+                f"/change-impact/{report['id']}/review",
+                headers=self.headers("robin"),
+                json={"decision": "reviewed", "note": "Postgres review."},
+            )
+            self.assertEqual(reviewed.status_code, 200, reviewed.text)
+            self.assertEqual(reviewed.json()["status"], "reviewed")
+        with psycopg.connect(POSTGRES_URL) as connection:
+            self.assertEqual(
+                connection.execute("SELECT COUNT(*) FROM impact_reports").fetchone()[0], 1,
+            )
+            actions = [
+                row[0] for row in connection.execute(
+                    "SELECT action FROM audit_events ORDER BY sequence"
+                ).fetchall()
+            ]
+        self.assertEqual(actions, ["impact.created", "impact.reviewed"])
 
     def test_rejects_duplicate_selection_and_unknown_document(self):
         for policy, expected in (("old", 422), ("no-such-doc", 404)):

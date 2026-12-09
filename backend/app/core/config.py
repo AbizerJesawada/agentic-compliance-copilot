@@ -73,6 +73,7 @@ class Settings:
     monitor_interval_seconds: int = field(default_factory=lambda: _int("COMPLIANCE_MONITOR_INTERVAL", 300))
     max_conversation_messages: int = field(default_factory=lambda: _int("COMPLIANCE_MAX_CONVERSATION_MESSAGES", 200))
     identity_backend: str = field(default_factory=lambda: os.getenv("COMPLIANCE_IDENTITY_BACKEND", "sqlite").strip().lower())
+    storage_backend: str = field(default_factory=lambda: os.getenv("COMPLIANCE_STORAGE_BACKEND", "sqlite").strip().lower())
     postgres_url: str = field(default_factory=lambda: os.getenv("COMPLIANCE_POSTGRES_URL", "").strip())
     rate_limit_backend: str = field(default_factory=lambda: os.getenv("COMPLIANCE_RATE_LIMIT_BACKEND", "sqlite").strip().lower())
     redis_url: str = field(default_factory=lambda: os.getenv("COMPLIANCE_REDIS_URL", "").strip())
@@ -93,6 +94,10 @@ class Settings:
             raise ValueError("COMPLIANCE_IDENTITY_BACKEND must be sqlite or postgres")
         if self.identity_backend == "postgres" and not self.postgres_url:
             raise ValueError("COMPLIANCE_POSTGRES_URL is required when the Postgres identity backend is selected")
+        if self.storage_backend not in {"sqlite", "postgres"}:
+            raise ValueError("COMPLIANCE_STORAGE_BACKEND must be sqlite or postgres")
+        if self.storage_backend == "postgres" and not self.postgres_url:
+            raise ValueError("COMPLIANCE_POSTGRES_URL is required when the Postgres storage backend is selected")
         if self.rate_limit_backend not in {"sqlite", "redis"}:
             raise ValueError("COMPLIANCE_RATE_LIMIT_BACKEND must be sqlite or redis")
         if self.rate_limit_backend == "redis" and not self.redis_url:

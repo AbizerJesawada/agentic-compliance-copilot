@@ -157,9 +157,33 @@ python -m unittest tests.test_cutover_data -v
 CI: `.github/workflows/cutover-data.yml` runs the orchestration against pgvector
 and Moto.
 
+## Application wiring started
+
+The first switch (`COMPLIANCE_STORAGE_BACKEND`) and the first wired domain are in
+place:
+
+- `app/services/storage.py` is the single backend selector.
+- `app/api/change_impact.py` now uses `ImpactReportStore` instead of direct SQL.
+- SQLite and Postgres adapters cover create/list/get/review with atomic audit.
+- `impact_reports` is now in the Postgres core schema and relational migration.
+- API-level test confirms the switch routes change-impact reports to Postgres.
+
+The switch defaults to `sqlite`. **Do not enable `postgres` yet:** the audit
+found SQLite-only domains that still have no Postgres adapter.
+
+## Remaining SQLite-only domains
+
+- evidence investigations
+- control monitors, remediations, alerts and scan state
+- auditor-room access
+- any impact-review integration still reading SQLite directly
+
+These must be ported before the single switch can be enabled without splitting
+state or audit.
+
 ## Not started
 
-- Application wiring and the single backend switch.
+- Wiring the remaining domains behind the same switch.
 - Registry path rewrite to object keys.
 - Deployment and proof.
 
