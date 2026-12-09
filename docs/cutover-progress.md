@@ -110,12 +110,33 @@ python -m unittest tests.test_search_rebuild -v
 CI: `.github/workflows/cutover-search.yml` runs the rebuild against
 `pgvector/pgvector:pg17`.
 
+## Completed rollback drill
+
+`app/services/cutover_rollback.py` exercises the full rollback path:
+
+- creates an encrypted pre-cutover backup with the shipped backup primitives
+- runs the verified relational migration to Postgres
+- restores the backup to a new directory with the access-reset marker
+- revokes sessions, rewrites restricted grants and writes the reset audit event
+- removes the fail-closed marker only after reset succeeds
+- verifies SQLite integrity, zero restored sessions and the reset audit row
+
+The drill is intentionally separate from the application; it does not mutate the
+source workspace or switch any backend.
+
+```bash
+cd backend
+COMPLIANCE_TEST_POSTGRES_URL=postgresql://compliance:compliance-dev-only@127.0.0.1:55432/compliance \
+python -m unittest tests.test_cutover_rollback -v
+```
+
+CI: `.github/workflows/cutover-rollback.yml` runs the drill against Postgres 17.
+
 ## Not started
 
 - Any application wiring or backend switch.
 - Registry path rewrite to object keys.
 - Application embedding/query wiring for the rebuilt indexes.
-- Rollback drill.
 - Deployment and proof.
 
 ## Known boundaries
