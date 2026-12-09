@@ -5,6 +5,9 @@ automate judgement; it is to make every answer, obligation and assurance result
 inspectable, source-bound and honest about what it could not establish. The
 deterministic paths do not require a model provider.
 
+See [system design](system-design.md) for the full context, data, sequence,
+threat-model, failure-mode and capacity views.
+
 ## Component map
 
 ```mermaid

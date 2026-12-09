@@ -112,6 +112,7 @@ Last updated: 2026-12-08
 | Navigation | The health pill is hidden below 1440 px because it collided with the desktop "More" menu at 1280 px; the chat header still shows health | 20 unit tests, ESLint and production build clean |
 | Static analysis | CodeQL for Python and TypeScript on push, PR and weekly; Dependabot grouped monthly minor/patch updates with majors left for review. Fixed legacy SHA-256 password verification and a polynomial-ReDoS scope regex; ten path-injection findings dismissed as documented false positives under `require_data_path`/registry containment | CodeQL green; 0 open alerts; 262 backend tests |
 | Multi-worker probe | `backend/research/multiworker_probe.py`: one-host Uvicorn with 4 workers and shared SQLite; 6 users, 6 uploads, 60 searches, 100 health checks and a reviewer decision. Found cold-upload contention from lazy model loading inside the index lock; `warm_embedding_model()` now loads before the lock | three consecutive runs passed, no log warnings |
+| System design | `docs/system-design.md`: context, deployment, logical data model, upload/Q&A/review/recovery sequences, API surface, threat model, failure modes, performance, decisions and roadmap | seven Mermaid diagrams render; all relative links resolve |
 
 ## Verified end-to-end
 
