@@ -12,12 +12,16 @@ gates before any wiring.
   filtering and deletion splicing, on SQLite and Postgres.
 - Reviews and obligation reports: control approval, obligation report creation,
   review decision, visibility and analysis round-trip, on both backends.
+- Messaging: conversation turns, bounded session summaries, owner isolation,
+  feedback filters and legacy opt-in, on both backends.
+- Assurance: owner/reviewer visibility, revisions, stale-revision conflicts,
+  append-only events and audit actions, on both backends.
 
 CI: `.github/workflows/cutover-parity.yml` runs both against Postgres 17.
 
 ## Not started
 
-- Messaging, assurance, agent/risk and document-jobs parity.
+- Agent-run, risk-report and document-jobs parity.
 - Any application wiring or backend switch.
 - Data migration/backfill, search/file migration, rollback drill.
 - Deployment and proof.
