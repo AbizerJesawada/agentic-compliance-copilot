@@ -123,6 +123,55 @@ class PostgresReviewStore:
             (str(uuid4()), datetime.now(timezone.utc), action, reviewer, Jsonb(details)),
         )
 
+    def load_controls(self) -> list[dict]:
+        with self._connect() as connection:
+            return [dict(row) for row in connection.execute(
+                "SELECT * FROM control_reviews ORDER BY created_at, id"
+            ).fetchall()]
+
+    def save_pending_controls(self, discovered_controls: list[dict], query: str) -> list[dict]:
+        from psycopg.types.json import Jsonb
+
+        added = []
+        with self._connect() as connection:
+            existing = {
+                (row["control_name"], row["evidence"])
+                for row in connection.execute(
+                    "SELECT control_name, evidence FROM control_reviews"
+                ).fetchall()
+            }
+            for control in discovered_controls:
+                key = (control.get("control_name"), control.get("evidence"))
+                if key in existing:
+                    continue
+                record = {
+                    "id": str(uuid4()),
+                    "control_name": control.get("control_name") or "",
+                    "evidence": control.get("evidence") or "",
+                    "recommendation": control.get("recommendation"),
+                    "status": "pending_review",
+                    "discovered_from_query": query,
+                    "created_at": datetime.now(timezone.utc),
+                    "reviewed_at": None,
+                    "reviewer": None,
+                    "review_note": None,
+                    "source": control.get("source"),
+                }
+                connection.execute(
+                    "INSERT INTO control_reviews "
+                    "(id, control_name, evidence, recommendation, status, discovered_from_query, "
+                    "created_at, reviewed_at, reviewer, review_note, source) "
+                    "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                    (record["id"], record["control_name"], record["evidence"],
+                     record["recommendation"], record["status"], record["discovered_from_query"],
+                     record["created_at"], record["reviewed_at"], record["reviewer"],
+                     record["review_note"],
+                     Jsonb(record["source"]) if record["source"] is not None else None),
+                )
+                existing.add(key)
+                added.append(record)
+        return added
+
     def review_control(self, control_id: str, decision: str, reviewer: str, note: str | None = None) -> dict:
         if decision not in CONTROL_DECISIONS:
             raise ValueError("Decision must be either 'approved' or 'rejected'.")
