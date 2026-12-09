@@ -31,17 +31,47 @@ ascending analysis time so export behaviour matches the shipped backend.
 CI: `.github/workflows/cutover-parity.yml` runs all eight parity tests against
 Postgres 17.
 
+## Completed migration slice
+
+`app/services/postgres_migration.py` performs a one-shot relational backfill:
+
+- copies users, documents, controls, obligations, conversations, feedback,
+  assurance records/events, agent runs, risk reports, document jobs and audit
+- preserves identifiers, timestamps and event sequence order
+- truncates the target relational tables and commits atomically
+- revokes sessions by clearing `auth_sessions`
+- computes per-table SHA-256 checksums and refuses to commit on any mismatch
+- is idempotent: a second run produces the same checksums and row counts
+
+```bash
+cd backend
+COMPLIANCE_TEST_POSTGRES_URL=postgresql://compliance:compliance-dev-only@127.0.0.1:55432/compliance \
+python -m unittest tests.test_cutover_migration -v
+```
+
+Not copied by this slice: uploaded files, extracted text, chunks, lexical/dense
+search indexes, Redis quotas, legacy risk JSON files and active sessions.
+
+CI: `.github/workflows/cutover-migration.yml` runs the migration against
+Postgres 17.
+
 ## Not started
 
 - Any application wiring or backend switch.
-- Data migration/backfill, search/file migration, rollback drill.
+- File/object-storage migration and search-index rebuild/verification.
+- Rollback drill.
 - Deployment and proof.
 
-## Known parity boundary
+## Known boundaries
 
 SQLite risk export can optionally read legacy `risk_reports/*.json` files.
-Postgres has no equivalent file path; legacy reports must be backfilled during
-migration rather than read at runtime.
+Postgres has no equivalent file path. The relational migration copies
+`workspace_state` risk reports; legacy JSON files must be backfilled separately
+before cutover.
+
+The migration copies relational rows only. Files, extracted text, chunks,
+lexical/dense search indexes and Redis quotas are rebuilt or migrated by later
+slices.
 
 ## Rule for this branch
 
