@@ -313,6 +313,26 @@ COMPLIANCE_TEST_PGVECTOR_URL=postgresql://compliance:compliance-dev-only@127.0.0
 python -m unittest tests.test_postgres_dense_contract -v
 ```
 
+## Step 5c status (branch `scaling/multi-replica`)
+
+Implemented on the branch:
+
+- `app/services/postgres_hybrid.py` fuses the Postgres lexical channel and
+  pgvector channel using the shipped bounded weighted RRF.
+- Dense-only candidates are enriched from `document_chunks`; lexical-only
+  candidates keep their provenance.
+- Contract tests cover mixed retrieval, dense-only retrieval and top-k.
+
+Not implemented: embedding generation against the new stores, application
+wiring, object storage and cutover. The hybrid adapter is unwired.
+
+```bash
+docker compose -f deploy/scaling/docker-compose.yml up -d pgvector
+cd backend
+COMPLIANCE_TEST_PGVECTOR_URL=postgresql://compliance:compliance-dev-only@127.0.0.1:55433/compliance \
+python -m unittest tests.test_postgres_hybrid_contract -v
+```
+
 ## Target shape
 
 | Concern | Current | Multi-replica target |
