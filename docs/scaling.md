@@ -203,6 +203,27 @@ COMPLIANCE_TEST_POSTGRES_URL=postgresql://compliance:compliance-dev-only@127.0.0
 python -m unittest tests.test_assurance_store_contract -v
 ```
 
+## Step 4d-1 status (branch `scaling/multi-replica`)
+
+Implemented on the branch:
+
+- `app/services/obligation_report_store.py` provides full report persistence:
+  create with analysis + audit, owner/reviewer list and get, and review through
+  the already-tested review adapters.
+- SQLite mirrors the shipped API SQL; Postgres uses the core schema.
+- `.github/workflows/scaling-obligation-contract.yml` runs both adapters against
+  Postgres 17.
+
+Still missing before cutover: document jobs, risk reports, agent-run persistence,
+Chroma/index-lease and object storage. Nothing is wired; the app remains SQLite.
+
+```bash
+docker compose -f deploy/scaling/docker-compose.yml up -d postgres
+cd backend
+COMPLIANCE_TEST_POSTGRES_URL=postgresql://compliance:compliance-dev-only@127.0.0.1:55432/compliance \
+python -m unittest tests.test_obligation_report_store_contract -v
+```
+
 ## Target shape
 
 | Concern | Current | Multi-replica target |
