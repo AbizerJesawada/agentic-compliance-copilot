@@ -178,7 +178,8 @@ found SQLite-only domains that still have no Postgres adapter.
 
 ## Remaining SQLite-only domains
 
-- auditor-room access
+- auditor-room service/API wiring (access-row adapter is now ported)
+- assurance-record API wiring used by auditor-room and other assurance surfaces
 - any control-monitoring integration still reading SQLite directly
 
 These must be ported before the single switch can be enabled without splitting

@@ -260,6 +260,16 @@ CREATE TABLE IF NOT EXISTS monitor_scan (
     failures INTEGER NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS auditor_room_access (
+    room_id TEXT PRIMARY KEY,
+    token_sha256 TEXT NOT NULL,
+    snapshot JSONB NOT NULL,
+    expires_at DOUBLE PRECISION NOT NULL,
+    max_views INTEGER NOT NULL CHECK (max_views BETWEEN 1 AND 1000),
+    views INTEGER NOT NULL DEFAULT 0,
+    revoked BOOLEAN NOT NULL DEFAULT FALSE
+);
+
 CREATE TABLE IF NOT EXISTS agent_runs (
     id TEXT PRIMARY KEY,
     owner TEXT NOT NULL,
