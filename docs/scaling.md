@@ -1,0 +1,77 @@
+# Scaling beyond one host
+
+This is a migration plan, not an implementation. The shipped system is
+single-host by design: SQLite in WAL mode holds workspace state, sessions,
+quotas, leases and audit; FTS5 supplies lexical candidates; Chroma is embedded;
+uploads live on a local volume. That is appropriate for the supervised synthetic
+pilot and is **not** a multi-replica deployment.
+
+Do not half-migrate. A partial move (for example Redis only for quotas while
+sessions and leases stay in SQLite) still leaves a single point of failure and
+can create split-brain quota or audit behaviour.
+
+## Target shape
+
+| Concern | Current | Multi-replica target |
+|---|---|---|
+| Workspace state, registry, reviews, audit | SQLite WAL | PostgreSQL with serialisable/`READ COMMITTED` transactions |
+| Sessions and revocation | SQLite rows | PostgreSQL rows, same digest and expiry semantics |
+| Quotas and login throttles | SQLite reservations; in-process fallback | Redis with an atomic Lua script, or PostgreSQL advisory/row locks |
+| Document/index lease | SQLite `BEGIN IMMEDIATE` lease file | PostgreSQL advisory lock or a dedicated coordination table |
+| Lexical search | SQLite FTS5 | PostgreSQL `tsvector` + GIN, or an external search service |
+| Dense search | Embedded Chroma | Chroma server or pgvector, with the same generation/fencing rules |
+| Uploads and extracted text | Local volume | Object storage with server-side encryption and signed access |
+| Workers | Compose workers on one host | Queue-backed workers with idempotent job leases |
+| Backup | SQLite backup + encrypted archive | PostgreSQL base backup/PITR + object-store versioning |
+
+## Migration sequence
+
+1. **Freeze the invariants.** Keep the existing tests for owner scoping,
+   reviewer decisions, atomic audit, session revocation, current-version
+   filtering, path containment and fail-closed readiness. Add a contract test
+   suite that runs against both storage adapters.
+2. **Introduce repositories.** Wrap the direct `workspace_store`/SQL calls behind
+   interfaces for registry, sessions, audit, reviews, assurance records and
+   leases. Keep SQLite as the default adapter; no behaviour change.
+3. **Add PostgreSQL.** Provide dialect-specific migrations and repository
+   implementations. Use `SERIALIZABLE` only where the invariant requires it;
+   otherwise use explicit row locks and compare-and-set revisions. Replace the
+   SQLite index-lease file with a PostgreSQL advisory lock.
+4. **Move quotas.** Implement the same reserve/release semantics atomically in
+   Redis or PostgreSQL. Test concurrent reservations, failed logins and
+   cross-worker revocation; the current per-worker limiter is not sufficient.
+5. **Move search.** Backfill PostgreSQL full-text or an external search index
+   from the registry, then switch reads behind a feature flag. Keep the existing
+   candidate cap and generation filters; verify superseded versions never leak.
+6. **Move files.** Upload to object storage with a server-generated key, write
+   the registry row only after the object is durable, and keep the existing
+   containment checks. Add a migration/backfill for existing blobs.
+7. **Deploy replicas.** Run at least three API replicas behind TLS, separate
+   workers, and a queue. Make migrations a pre-deploy job; readiness must fail
+   while migrations or access-reset markers are pending.
+8. **Prove it.** Run concurrent uploads, searches, reviews and revocations
+   against the multi-replica stack; inject worker death and database failover;
+   measure p95/p99, error rate, RPO and RTO. Repeat the independent evaluation
+   and security review on the new deployment.
+
+## Acceptance criteria
+
+- Two API replicas can serve the same session and revoke it immediately.
+- Quotas and failed-login budgets are shared across replicas, not per process.
+- A review decision and its audit entry commit atomically under concurrency.
+- Superseded documents never appear in a current-version search.
+- A worker crash releases or fences its job without duplicate writes.
+- Backup/restore is lossless at the target size, with a measured recovery time.
+- A multi-replica load test reports zero 5xx and no lost/duplicated audit rows.
+- The synthetic pilot evidence is repeated on the new topology; it is not
+  inherited by assertion.
+
+## Non-goals
+
+- This plan does not make the current SQLite deployment highly available.
+- It does not provide a hosted service, a managed TLS domain or a support SLA.
+- It does not replace the independent accuracy study, legal review or security
+  review. Those remain external gates.
+
+The realistic unit of work is a separate multi-session branch with a database
+and hosting decision, not a patch to the single-host pilot.

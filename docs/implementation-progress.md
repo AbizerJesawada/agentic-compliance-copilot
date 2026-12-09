@@ -195,7 +195,9 @@ testable:
    organization and documentation.
 2. **Scalability (+2 to 9):** run concurrent uploads, searches, and reviewer
    actions against a multi-worker deployment; replace or shard the SQLite writer
-   and move the limiter out of process.
+   and move the limiter out of process. The concrete migration sequence and
+   acceptance criteria are in [scaling](scaling.md); the 4-worker probe only
+   validates one host.
 3. **Performance (+1 to 9):** add an inverted index and measure tail latency plus
    memory under sustained load.
 4. **Testing and evaluation (+1 to 10):** run a study with the

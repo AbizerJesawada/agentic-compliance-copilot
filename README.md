@@ -215,6 +215,7 @@ decisions remain the control of record.
 - [Security policy and private reporting](SECURITY.md)
 - [Current-version hybrid retrieval and repair](retrieval-hardening.md)
 - [Architecture](docs/architecture.md) and [workflow diagram](docs/workflow.md)
+- [Scaling beyond one host (migration plan)](docs/scaling.md)
 - [Obligation graph and evidence tests](docs/obligations.md)
 - [Evidence agent](docs/agent.md)
 - [Evaluation methodology and results](docs/evaluation.md)

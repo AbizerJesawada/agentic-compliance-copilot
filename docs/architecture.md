@@ -137,7 +137,8 @@ data, not a multi-node or high-availability deployment.
 - No independent security or threat-model review has been performed.
 - Performance is measured, not optimised; retrieval scans candidates per query.
 - Deployment-specific host ACL behaviour, other orchestrators and multi-node
-  deployment are unverified.
+  deployment are unverified. Multi-host requires the separate migration in
+  [scaling](scaling.md); the shipped system is single-host.
 - Sensitive customer production requires the external gates in
   [pilot readiness](pilot-readiness.md).
 
