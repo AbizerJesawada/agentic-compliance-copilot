@@ -246,6 +246,30 @@ COMPLIANCE_TEST_POSTGRES_URL=postgresql://compliance:compliance-dev-only@127.0.0
 python -m unittest tests.test_agent_run_store_contract tests.test_risk_report_store_contract -v
 ```
 
+## Step 4d-3 status (branch `scaling/multi-replica`)
+
+Implemented on the branch:
+
+- The Postgres core schema now includes `document_jobs`.
+- `app/services/document_job_store.py` provides `SQLiteDocumentJobStore` and
+  `PostgresDocumentJobStore`. Both preserve queued/running/failed/completed
+  states, fenced attempt checks, explicit retry, pending-job recovery and
+  exclusive per-job operation locks. Postgres uses row locks plus a session
+  advisory lock instead of the SQLite OS lock.
+- `.github/workflows/scaling-document-jobs-contract.yml` runs both contracts
+  against Postgres 17.
+
+All major relational surfaces now have adapters, but none is wired. Remaining
+before cutover: Chroma/index-lease and object-storage migration, then the
+backend switch with dual-run verification.
+
+```bash
+docker compose -f deploy/scaling/docker-compose.yml up -d postgres
+cd backend
+COMPLIANCE_TEST_POSTGRES_URL=postgresql://compliance:compliance-dev-only@127.0.0.1:55432/compliance \
+python -m unittest tests.test_document_job_store_contract -v
+```
+
 ## Target shape
 
 | Concern | Current | Multi-replica target |

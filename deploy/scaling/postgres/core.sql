@@ -23,6 +23,25 @@ CREATE INDEX IF NOT EXISTS documents_owner
 CREATE INDEX IF NOT EXISTS documents_filename
     ON documents (owner, original_filename, version DESC);
 
+CREATE TABLE IF NOT EXISTS document_jobs (
+    id TEXT PRIMARY KEY,
+    owner TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    status TEXT NOT NULL,
+    stage TEXT NOT NULL,
+    payload JSONB NOT NULL,
+    result JSONB,
+    error TEXT,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    lease_until TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS document_jobs_pending
+    ON document_jobs (status, created_at);
+CREATE INDEX IF NOT EXISTS document_jobs_owner
+    ON document_jobs (owner, created_at);
+
 CREATE TABLE IF NOT EXISTS risk_reports (
     id TEXT PRIMARY KEY,
     owner TEXT NOT NULL,
