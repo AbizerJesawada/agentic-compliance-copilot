@@ -109,6 +109,30 @@ COMPLIANCE_TEST_POSTGRES_URL=postgresql://compliance:compliance-dev-only@127.0.0
 python -m unittest tests.test_postgres_core_contract -v
 ```
 
+## Step 4b status (branch `scaling/multi-replica`)
+
+Implemented on the branch:
+
+- `app/services/core_review_store.py` defines the review contract with
+  `SQLiteReviewStore` (current tables + audit) and `PostgresReviewStore`
+  (core schema + audit in one transaction).
+- Control review and obligation report decisions now have an application-level
+  contract test for: decision + audit write, second decision conflict without a
+  second audit row, missing records and invalid decisions.
+- `.github/workflows/scaling-review-contract.yml` runs both adapters against
+  Postgres 17.
+
+The adapters are **not wired into the API yet**. The app still uses the old
+SQLite path; wiring waits until registry, conversations, feedback and assurance
+are ported so the audit trail is not split between databases.
+
+```bash
+docker compose -f deploy/scaling/docker-compose.yml up -d postgres
+cd backend
+COMPLIANCE_TEST_POSTGRES_URL=postgresql://compliance:compliance-dev-only@127.0.0.1:55432/compliance \
+python -m unittest tests.test_review_store_contract -v
+```
+
 ## Target shape
 
 | Concern | Current | Multi-replica target |
