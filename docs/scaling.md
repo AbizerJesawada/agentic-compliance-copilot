@@ -156,6 +156,28 @@ COMPLIANCE_TEST_POSTGRES_URL=postgresql://compliance:compliance-dev-only@127.0.0
 python -m unittest tests.test_document_registry_contract -v
 ```
 
+## Step 4c-2a status (branch `scaling/multi-replica`)
+
+Implemented on the branch:
+
+- The Postgres core schema now includes `conversation_messages` and
+  `answer_feedback`.
+- `app/services/messaging_store.py` provides `SQLiteMessagingStore` and
+  `PostgresMessagingStore`, preserving owner scoping, sequence ordering,
+  session summaries, bounded history and the legacy-feedback opt-in.
+- `.github/workflows/scaling-messaging-contract.yml` runs both adapters against
+  Postgres 17.
+
+Still SQLite/local: assurance records, Chroma and leases. The messaging adapters
+are not wired, so the application remains single-host.
+
+```bash
+docker compose -f deploy/scaling/docker-compose.yml up -d postgres
+cd backend
+COMPLIANCE_TEST_POSTGRES_URL=postgresql://compliance:compliance-dev-only@127.0.0.1:55432/compliance \
+python -m unittest tests.test_messaging_store_contract -v
+```
+
 ## Target shape
 
 | Concern | Current | Multi-replica target |
