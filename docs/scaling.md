@@ -333,6 +333,30 @@ COMPLIANCE_TEST_PGVECTOR_URL=postgresql://compliance:compliance-dev-only@127.0.0
 python -m unittest tests.test_postgres_hybrid_contract -v
 ```
 
+## Step 6a status (branch `scaling/multi-replica`)
+
+Implemented on the branch:
+
+- `app/services/object_store.py` provides an S3-compatible put/get/exists/delete
+  adapter using boto3 with path-style addressing.
+- Local Compose exposes Moto's S3 service on port 59000; the CI workflow runs the
+  same contract against Moto.
+- The contract covers put/get, overwrite, existence, deletion and missing keys.
+
+MinIO images were unavailable in this environment, so the contract is against
+Moto's S3-compatible server. This validates the protocol, not a specific MinIO
+deployment. The adapter is not wired; uploads remain local files.
+
+```bash
+docker compose -f deploy/scaling/docker-compose.yml up -d moto
+cd backend
+COMPLIANCE_TEST_S3_ENDPOINT=http://127.0.0.1:59000 \
+COMPLIANCE_TEST_S3_ACCESS_KEY=compliance \
+COMPLIANCE_TEST_S3_SECRET_KEY=compliance-dev-only \
+COMPLIANCE_TEST_S3_BUCKET=compliance-test \
+python -m unittest tests.test_object_store_contract -v
+```
+
 ## Target shape
 
 | Concern | Current | Multi-replica target |

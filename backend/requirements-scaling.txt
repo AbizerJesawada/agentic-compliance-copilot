@@ -2,3 +2,4 @@
 # The default application path remains SQLite-only until the adapters land.
 psycopg[binary]>=3.2,<4
 redis>=5,<8
+boto3>=1.34,<2

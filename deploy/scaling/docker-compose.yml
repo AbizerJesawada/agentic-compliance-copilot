@@ -49,6 +49,11 @@ services:
       timeout: 3s
       retries: 20
 
+  moto:
+    image: motoserver/moto:latest
+    ports:
+      - "59000:5000"
+
 volumes:
   postgres-data:
   redis-data:
