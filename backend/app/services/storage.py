@@ -17,6 +17,7 @@ from app.services.auditor_room_access_store import (
     PostgresAuditorRoomAccessStore,
     SQLiteAuditorRoomAccessStore,
 )
+from app.services.auditor_room_store import PostgresAuditorRoomStore, SQLiteAuditorRoomStore
 from app.services.control_monitoring_store import (
     PostgresControlMonitoringStore,
     SQLiteControlMonitoringStore,
@@ -90,3 +91,9 @@ def auditor_room_access_store():
     if backend() == "postgres":
         return PostgresAuditorRoomAccessStore(postgres_url())
     return SQLiteAuditorRoomAccessStore()
+
+
+def auditor_room_store():
+    if backend() == "postgres":
+        return PostgresAuditorRoomStore(postgres_url())
+    return SQLiteAuditorRoomStore()
