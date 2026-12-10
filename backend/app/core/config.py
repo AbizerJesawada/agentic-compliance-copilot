@@ -77,6 +77,10 @@ class Settings:
     postgres_url: str = field(default_factory=lambda: os.getenv("COMPLIANCE_POSTGRES_URL", "").strip())
     rate_limit_backend: str = field(default_factory=lambda: os.getenv("COMPLIANCE_RATE_LIMIT_BACKEND", "sqlite").strip().lower())
     redis_url: str = field(default_factory=lambda: os.getenv("COMPLIANCE_REDIS_URL", "").strip())
+    s3_endpoint: str = field(default_factory=lambda: os.getenv("COMPLIANCE_S3_ENDPOINT", "").strip())
+    s3_access_key: str = field(default_factory=lambda: os.getenv("COMPLIANCE_S3_ACCESS_KEY", "").strip())
+    s3_secret_key: str = field(default_factory=lambda: os.getenv("COMPLIANCE_S3_SECRET_KEY", "").strip())
+    s3_bucket: str = field(default_factory=lambda: os.getenv("COMPLIANCE_S3_BUCKET", "").strip())
 
     def __post_init__(self) -> None:
         if self.environment not in {"development", "test", "staging", "production"}:

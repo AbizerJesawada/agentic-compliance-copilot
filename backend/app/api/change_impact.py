@@ -1,4 +1,3 @@
-from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -41,8 +40,9 @@ def load_row(db, report_id: str, user: dict):
 
 def read_document(document: dict) -> dict:
     try:
-        with Path(document["extracted_text_path"]).open("rb") as source:
-            data = source.read(MAX_BYTES + 1)
+        from app.services.document_files import read_bytes
+
+        data = read_bytes(document, "extracted_text_path")[:MAX_BYTES + 1]
     except (KeyError, TypeError, OSError) as error:
         raise HTTPException(status_code=422, detail="A selected document has no readable extracted text.") from error
     if len(data) > MAX_BYTES:

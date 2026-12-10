@@ -10,7 +10,6 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import datetime, timezone
-from pathlib import Path
 from uuid import uuid4
 
 from fastapi import HTTPException
@@ -107,8 +106,9 @@ def document_snapshot(document_id: str, quote: str | None = None, *, max_chars: 
     if not record or record.get("status") == "deleting":
         raise HTTPException(404, "Source document not found.")
     try:
-        with Path(record["extracted_text_path"]).open("rb") as source:
-            payload = source.read(120001)
+        from app.services.document_files import read_bytes
+
+        payload = read_bytes(record, "extracted_text_path")[:120001]
         if len(payload) > 120000:
             raise HTTPException(422, "The source exceeds the 120,000-byte assurance analysis limit.")
         text = payload.decode("utf-8")
