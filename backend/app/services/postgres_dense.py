@@ -68,3 +68,22 @@ class PostgresDenseIndex:
             {"id": row["chunk_id"], "distance": float(row["distance"])}
             for row in rows
         ]
+
+    def search_detailed(self, embedding: Sequence[float], *, top_k: int = 10) -> list[dict]:
+        literal = self._literal(embedding)
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT e.chunk_id, d.text, d.source, d.chunks_file, d.metadata, "
+                "e.embedding <=> %s::vector AS distance "
+                "FROM chunk_embeddings e JOIN document_chunks d USING (chunk_id) "
+                "ORDER BY distance, e.chunk_id LIMIT %s",
+                (literal, min(max(top_k, 1), 100)),
+            ).fetchall()
+        return [
+            {
+                "id": row["chunk_id"], "text": row["text"],
+                "source_path": row["source"], "chunks_file": row["chunks_file"],
+                "metadata": row["metadata"], "distance": float(row["distance"]),
+            }
+            for row in rows
+        ]

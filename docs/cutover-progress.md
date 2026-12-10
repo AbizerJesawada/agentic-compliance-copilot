@@ -178,6 +178,7 @@ place:
 - Compliance replay uses the adapter's historical-event query.
 - Auditor-room publish/revoke uses one atomic store across assurance records and access rows.
 - Document-job create/list/claim/checkpoint/finish/fail/scan dispatch to `DocumentJobStore`.
+- Live lexical/dense search dispatches to Postgres when history is not requested.
 - SQLite and Postgres adapters cover create/list/get/review with atomic audit.
 - `impact_reports`, `evidence_investigations`, `control_monitors`,
   `control_remediations` and `monitor_alerts` are in the Postgres core schema and
@@ -189,7 +190,8 @@ found SQLite-only domains that still have no Postgres adapter.
 
 ## Remaining SQLite-only domains
 
-- search/retrieval and file/object-storage read paths
+- file/object-storage read path
+- single switch enablement with dual-run and rollback verification
 
 These must be ported before the single switch can be enabled without splitting
 state or audit.

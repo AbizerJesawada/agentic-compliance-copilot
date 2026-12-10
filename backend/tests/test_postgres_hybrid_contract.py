@@ -65,6 +65,12 @@ class PostgresHybridSearchTests(unittest.TestCase):
             {"chunk_id": "c3", "embedding": vector(2)},
         ])
 
+    def test_dense_detailed_returns_chunk_text(self):
+        matches = self.dense.search_detailed(vector(0), top_k=1)
+        self.assertEqual(matches[0]["id"], "c1")
+        self.assertIn("breaches", matches[0]["text"])
+        self.assertEqual(matches[0]["metadata"]["document_id"], "doc-1.txt")
+
     def test_fuses_lexical_and_dense_channels(self):
         matches = self.hybrid.search("breach", vector(1), top_k=3)
         self.assertEqual(set(item["id"] for item in matches[:2]), {"c1", "c2"})
