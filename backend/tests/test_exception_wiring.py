@@ -45,7 +45,7 @@ class ExceptionApiWiringTests(unittest.TestCase):
             "app.services.storage.postgres_url", return_value=POSTGRES_URL,
         ):
             self.assertEqual(
-                [item["id"] for item in list_exceptions(user)["records"]], [record["id"]],
+                [item["id"] for item in list_exceptions(user, limit=50, offset=0)["records"]], [record["id"]],
             )
             self.assertEqual(get_exception(record["id"], user)["id"], record["id"])
 
