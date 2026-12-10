@@ -103,6 +103,22 @@ class FileMigrationTests(unittest.TestCase):
         with self.assertRaises(KeyError):
             read_file(self.store, self.document["id"], "missing", manifest=manifest)
 
+    def test_store_document_files_merges_manifest(self):
+        from app.services.file_migration import store_document_files
+
+        first = store_document_files(self.store, self.document)
+        other = dict(self.document)
+        other["id"] = str(uuid4())
+        second = store_document_files(self.store, other)
+        self.assertEqual(len(first["files"]), 3)
+        self.assertEqual(len(second["files"]), 3)
+        manifest = load_manifest(self.store)
+        self.assertEqual(len(manifest["files"]), 6)
+        self.assertEqual(
+            len([item for item in manifest["files"] if item["document_id"] == self.document["id"]]),
+            3,
+        )
+
     def test_missing_file_can_be_strict_or_reported(self):
         missing = dict(self.document)
         missing["id"] = str(uuid4())

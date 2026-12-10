@@ -123,6 +123,45 @@ def migrate_document_files(
     }
 
 
+def store_document_files(store: ObjectStore, document: dict) -> dict:
+    """Upload one document and merge its entries into the existing manifest."""
+    document_id = str(document["id"])
+    entries = []
+    for role, field in ROLES:
+        raw_path = document.get(field)
+        if not raw_path:
+            continue
+        path = Path(raw_path)
+        if not path.is_file():
+            raise FileNotFoundError(f"Referenced document file is missing: {path}")
+        data = path.read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        key = _key(document_id, role, digest, path)
+        content_type = _content_type(role, path)
+        store.put(key, data, content_type=content_type)
+        if hashlib.sha256(store.get(key)).hexdigest() != digest:
+            raise RuntimeError(f"Object checksum mismatch for {key}")
+        entries.append({
+            "document_id": document_id, "role": role, "object_key": key,
+            "sha256": digest, "size": len(data), "content_type": content_type,
+        })
+    try:
+        manifest = load_manifest(store)
+    except Exception:
+        manifest = {"version": 1, "files": []}
+    kept = [
+        item for item in manifest["files"]
+        if item["document_id"] != document_id
+    ]
+    files = sorted(kept + entries, key=lambda item: (item["document_id"], item["role"]))
+    store.put(
+        MANIFEST_KEY,
+        json.dumps({"version": 1, "files": files}, sort_keys=True, separators=(",", ":")).encode("utf-8"),
+        content_type="application/json",
+    )
+    return {"files": entries, "manifest_key": MANIFEST_KEY}
+
+
 def load_manifest(store: ObjectStore) -> dict:
     manifest = json.loads(store.get(MANIFEST_KEY).decode("utf-8"))
     if not isinstance(manifest, dict) or manifest.get("version") != 1:
