@@ -181,6 +181,7 @@ place:
 - Live lexical/dense search dispatches to Postgres when history is not requested.
 - Document text reads go through an object-manifest facade when Postgres storage is enabled.
 - New chunk indexing and removal update Postgres lexical and dense indexes.
+- Successful uploads merge source/extracted/chunks into the object manifest; failures roll the registry row back.
 - SQLite and Postgres adapters cover create/list/get/review with atomic audit.
 - `impact_reports`, `evidence_investigations`, `control_monitors`,
   `control_remediations` and `monitor_alerts` are in the Postgres core schema and

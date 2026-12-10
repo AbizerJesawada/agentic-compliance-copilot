@@ -272,6 +272,24 @@ def process_uploaded_job(job: dict) -> dict:
         )
         if document_record["status"] == "uploaded" and index_result and index_result.get("indexed_count"):
             record_index_recovery(document_record["id"], chunks_path, user["username"], index_result["indexed_count"])
+        if settings.storage_backend == "postgres" and settings.s3_bucket:
+            from app.services.file_migration import store_document_files
+            from app.services.object_store import S3ObjectStore
+
+            try:
+                store_document_files(
+                    S3ObjectStore(
+                        settings.s3_endpoint, settings.s3_access_key,
+                        settings.s3_secret_key, settings.s3_bucket,
+                    ),
+                    document_record,
+                )
+            except Exception as error:
+                delete_document(document_record["id"])
+                raise HTTPException(
+                    status_code=503,
+                    detail="Document storage is unavailable. The upload was rolled back.",
+                ) from error
 
     log_action(
         action="document.uploaded",
