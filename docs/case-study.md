@@ -78,6 +78,8 @@ flowchart LR
   - Postgres down -> readiness 503; restored -> 200
   - Redis down -> readiness 503; restored -> 200
 
+Raw command outputs are in [demo evidence](demo-evidence.md).
+
 ## Limitations
 
 - This is **local multi-replica validation**, not a production deployment.
