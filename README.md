@@ -23,6 +23,10 @@ runtime smoke. Counts and reproduction commands are in
 [Evaluation](docs/evaluation.md); the scope boundary is in
 [pilot readiness](docs/pilot-readiness.md).
 
+The multi-replica migration is documented in the
+[case study](docs/case-study.md), including architecture, verification evidence
+and explicit non-production limitations.
+
 ## What it does
 
 | Capability | Behaviour |
