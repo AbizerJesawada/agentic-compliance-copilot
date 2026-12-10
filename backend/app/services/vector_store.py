@@ -295,6 +295,11 @@ def remove_document_chunks(source: Path, chunk_files: set[Path]) -> None:
 
 
 def search_lexical_chunks(query: str, top_k: int = 5, *, include_history: bool = False) -> dict:
+    if settings.storage_backend == "postgres" and include_history:
+        raise RuntimeError(
+            "Historical search is disabled under the Postgres cutover policy; "
+            "use current-only retrieval until history is backfilled."
+        )
     if settings.storage_backend == "postgres" and not include_history:
         from app.services.postgres_lexical import PostgresLexicalIndex
 
@@ -346,6 +351,11 @@ def search_lexical_chunks(query: str, top_k: int = 5, *, include_history: bool =
 
 def search_similar_chunks(query: str, top_k: int = 5, *, include_history: bool = False) -> dict:
     limit = max(1, min(int(top_k), MAX_CANDIDATES))
+    if settings.storage_backend == "postgres" and include_history:
+        raise RuntimeError(
+            "Historical search is disabled under the Postgres cutover policy; "
+            "use current-only retrieval until history is backfilled."
+        )
     if settings.storage_backend == "postgres" and not include_history:
         from app.services.postgres_dense import PostgresDenseIndex
 
