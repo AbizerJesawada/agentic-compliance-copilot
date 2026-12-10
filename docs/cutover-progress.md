@@ -202,6 +202,12 @@ found SQLite-only domains that still have no Postgres adapter.
 These must be ported before the single switch can be enabled without splitting
 state or audit.
 
+## Cutover gate
+
+`.github/workflows/cutover-gate.yml` runs readiness, SQLite/Postgres parity and
+the rollback drill together against Postgres 17. It is the required code gate
+before a deployment operator enables the switch.
+
 ## Not started
 
 - Wiring the remaining domains behind the same switch.
