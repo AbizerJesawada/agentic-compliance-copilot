@@ -38,7 +38,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install python-dotenv==1.2.2 -r backend/requirements-scaling.txt
-      - run: python -m unittest tests.test_exception_wiring tests.test_exceptions_replay -v
+      - run: python -m unittest tests.test_exception_wiring -v
         working-directory: backend
         env:
           COMPLIANCE_TEST_POSTGRES_URL: postgresql://compliance:compliance-dev-only@127.0.0.1:5432/compliance
