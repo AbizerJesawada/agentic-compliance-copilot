@@ -8,6 +8,7 @@ adapters; this module is the single place future domains plug into.
 from __future__ import annotations
 
 from app.core.config import settings
+from app.services.agent_run_store import PostgresAgentRunStore, SQLiteAgentRunStore
 from app.services.assurance_record_store import (
     PostgresAssuranceRecordStore,
     SQLiteAssuranceRecordStore,
@@ -59,6 +60,12 @@ def messaging_store():
     if backend() == "postgres":
         return PostgresMessagingStore(postgres_url())
     return SQLiteMessagingStore()
+
+
+def agent_run_store():
+    if backend() == "postgres":
+        return PostgresAgentRunStore(postgres_url())
+    return SQLiteAgentRunStore()
 
 
 def evidence_investigation_store():
