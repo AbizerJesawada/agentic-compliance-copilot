@@ -175,6 +175,7 @@ place:
 - Risk-report save/list/export uses `RiskReportStore`.
 - Exception list/get/propose/review use `AssuranceRecordStore`.
 - Live-evidence and vendor-promise list/get/create/review use the same adapter.
+- Compliance replay uses the adapter's historical-event query.
 - SQLite and Postgres adapters cover create/list/get/review with atomic audit.
 - `impact_reports`, `evidence_investigations`, `control_monitors`,
   `control_remediations` and `monitor_alerts` are in the Postgres core schema and
@@ -187,7 +188,6 @@ found SQLite-only domains that still have no Postgres adapter.
 ## Remaining SQLite-only domains
 
 - auditor-room service/API wiring (access-row adapter is now ported)
-- compliance-replay historical-event adapter and API wiring
 - document jobs and worker
 - search/retrieval and file/object-storage read paths
 

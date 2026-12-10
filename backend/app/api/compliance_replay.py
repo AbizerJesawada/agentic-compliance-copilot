@@ -2,14 +2,15 @@
 from datetime import date, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.api.access import CurrentUser, require_reviewer
 from app.api.exceptions import Scope, validate_scope
-from app.core.workspace_store import transaction
 from app.services import assurance_store as store
 from app.services import compliance_replay as service
+from app.services.assurance_record_store import AssuranceNotFoundError
+from app.services.storage import assurance_record_store
 
 router = APIRouter(prefix="/compliance-replay", tags=["Historical compliance replay"])
 
@@ -48,34 +49,42 @@ class ReplayRequest(BaseModel):
         return value
 
 
-# Static /policies routes must precede /{record_id}.
 @router.get("/policies")
 def list_policies(user: Annotated[dict, Depends(require_reviewer)], limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0)):
-    with transaction() as db:
-        return {"records": store.list_records(db, "policy_timeline", user, limit=limit, offset=offset)}
+    return {"records": assurance_record_store().list_records(
+        "policy_timeline", user, limit=limit, offset=offset,
+    )}
 
 
 @router.post("/policies", status_code=201)
 def register_policy(request: PolicyRequest, user: Annotated[dict, Depends(require_reviewer)]):
-    # Registry reads acquire their own transaction; never nest it under a write lock.
     source = store.document_snapshot(request.document_id, max_chars=120000)
-    with transaction() as db:
-        return service.register_policy(db, user, request.model_dump(mode="json"), source=source)
+    try:
+        return service.register_policy(
+            assurance_record_store(), user, request.model_dump(mode="json"), source=source,
+        )
+    except AssuranceNotFoundError as error:
+        raise HTTPException(404, "Record not found.") from error
 
 
 @router.get("")
 def list_reports(user: CurrentUser, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0)):
-    with transaction() as db:
-        return {"records": store.list_records(db, "replay_report", user, limit=limit, offset=offset)}
+    return {"records": assurance_record_store().list_records(
+        "replay_report", user, limit=limit, offset=offset,
+    )}
 
 
 @router.post("", status_code=201)
 def create_report(request: ReplayRequest, user: CurrentUser):
-    with transaction() as db:
-        return service.replay(db, user, as_of=request.as_of, scope=request.scope, known_at=request.known_at)
+    return service.replay(
+        assurance_record_store(), user, as_of=request.as_of, scope=request.scope,
+        known_at=request.known_at,
+    )
 
 
 @router.get("/{record_id}")
 def get_report(record_id: str, user: CurrentUser):
-    with transaction() as db:
-        return store.get_record(db, record_id, "replay_report", user)
+    try:
+        return assurance_record_store().get_record(record_id, "replay_report", user)
+    except AssuranceNotFoundError as error:
+        raise HTTPException(404, "Replay report not found.") from error

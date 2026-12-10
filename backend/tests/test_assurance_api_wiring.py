@@ -62,5 +62,14 @@ class AssuranceApiWiringTests(unittest.TestCase):
             )
 
 
+    def test_historical_events_use_postgres(self):
+        from datetime import datetime, timedelta, timezone
+
+        rows = self.store.historical_records(
+            self.user, datetime.now(timezone.utc) + timedelta(minutes=1),
+        )
+        self.assertEqual([row["kind"] for row in rows], ["live_run"])
+
+
 if __name__ == "__main__":
     unittest.main()
