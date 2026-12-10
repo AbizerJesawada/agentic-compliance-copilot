@@ -85,6 +85,39 @@ def health_check():
 
 @app.get("/ready")
 def readiness_check():
+    if settings.storage_backend == "postgres":
+        checks = {"postgres": False, "redis": False, "object_storage": False}
+        try:
+            import psycopg
+
+            with psycopg.connect(settings.postgres_url, connect_timeout=3) as connection:
+                connection.execute("SELECT 1")
+            checks["postgres"] = True
+        except Exception as error:
+            raise HTTPException(status_code=503, detail="Postgres is unavailable.") from error
+        try:
+            import redis
+
+            redis.Redis.from_url(settings.redis_url, socket_timeout=3).ping()
+            checks["redis"] = True
+        except Exception as error:
+            raise HTTPException(status_code=503, detail="Redis is unavailable.") from error
+        try:
+            import boto3
+            from botocore.config import Config
+
+            boto3.client(
+                "s3", endpoint_url=settings.s3_endpoint,
+                aws_access_key_id=settings.s3_access_key,
+                aws_secret_access_key=settings.s3_secret_key,
+                region_name="us-east-1",
+                config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
+            ).head_bucket(Bucket=settings.s3_bucket)
+            checks["object_storage"] = True
+        except Exception as error:
+            raise HTTPException(status_code=503, detail="Object storage is unavailable.") from error
+        return {"status": "ready", "checked": checks, "environment": settings.environment}
+
     checks = {"workspace_storage": False}
     try:
         with transaction() as db:
