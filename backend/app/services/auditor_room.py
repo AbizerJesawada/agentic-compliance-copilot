@@ -13,7 +13,6 @@ from app.services.assurance_record_store import AssuranceConflictError, Assuranc
 from app.services.auditor_room_access_store import SQLiteAuditorRoomAccessStore
 from app.services.storage import (
     assurance_record_store,
-    auditor_room_access_store,
     auditor_room_store,
 )
 
