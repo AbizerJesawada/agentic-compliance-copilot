@@ -136,6 +136,8 @@ def revoke(room_id: str, user: dict, *, expected_revision: int, note: str) -> di
 
 
 def public_view(room_id: str, token: str | None) -> dict:
+    from app.services.storage import auditor_room_access_store
+
     supplied = hashlib.sha256((token or "").encode("utf-8")).hexdigest()
     snapshot = auditor_room_access_store().consume(
         room_id, supplied, datetime.now(timezone.utc).timestamp(),
