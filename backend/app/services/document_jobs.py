@@ -13,11 +13,20 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
 from app.core import workspace_store
+from app.core.config import settings
 
 from app.core.workspace_store import transaction
 
 LEASE_SECONDS = 600
 MAX_ATTEMPTS = 3
+
+
+def _postgres_jobs():
+    if settings.storage_backend != "postgres":
+        return None
+    from app.services.document_job_store import PostgresDocumentJobStore
+
+    return PostgresDocumentJobStore(settings.postgres_url)
 
 
 class StaleDocumentJob(RuntimeError):
@@ -37,6 +46,11 @@ def operation_lock(identifier: str):
     and the workspace-state database remain available. Files are intentionally
     retained: unlinking a lock file can split waiters onto different inodes.
     """
+    postgres = _postgres_jobs()
+    if postgres is not None:
+        with postgres.operation_lock(identifier):
+            yield
+        return
     try:
         normalized = str(UUID(identifier))
     except (ValueError, TypeError, AttributeError) as error:
@@ -85,6 +99,9 @@ def _decode(row):
 
 
 def create_job(owner: str, kind: str, payload: dict) -> dict:
+    postgres = _postgres_jobs()
+    if postgres is not None:
+        return postgres.create_job(owner, kind, payload)
     identifier, timestamp = str(uuid4()), now()
     with transaction() as db:
         ensure_jobs(db)
@@ -95,12 +112,18 @@ def create_job(owner: str, kind: str, payload: dict) -> dict:
 
 
 def get_job(identifier: str) -> dict | None:
+    postgres = _postgres_jobs()
+    if postgres is not None:
+        return postgres.get_job(identifier)
     with transaction() as db:
         ensure_jobs(db)
         return _decode(db.execute("SELECT * FROM document_jobs WHERE id=?", (identifier,)).fetchone())
 
 
 def list_jobs(owner: str, *, admin: bool = False) -> list[dict]:
+    postgres = _postgres_jobs()
+    if postgres is not None:
+        return postgres.list_jobs(owner, admin=admin)
     with transaction() as db:
         ensure_jobs(db)
         if admin:
@@ -117,6 +140,9 @@ def public_job(job: dict) -> dict:
 
 
 def claim_job(identifier: str, *, retry_failed=False) -> dict | None:
+    postgres = _postgres_jobs()
+    if postgres is not None:
+        return postgres.claim_job(identifier, retry_failed=retry_failed)
     timestamp = now()
     lease = (datetime.now(timezone.utc) + timedelta(seconds=LEASE_SECONDS)).isoformat()
     with transaction() as db:
@@ -136,6 +162,9 @@ def claim_job(identifier: str, *, retry_failed=False) -> dict | None:
 
 
 def checkpoint(identifier: str, stage: str, *, expected_attempt: int):
+    postgres = _postgres_jobs()
+    if postgres is not None:
+        return postgres.checkpoint(identifier, stage, expected_attempt=expected_attempt)
     with transaction() as db:
         ensure_jobs(db)
         result = db.execute(
@@ -149,6 +178,9 @@ def checkpoint(identifier: str, stage: str, *, expected_attempt: int):
 
 
 def finish_job(identifier: str, result: dict, *, expected_attempt: int) -> bool:
+    postgres = _postgres_jobs()
+    if postgres is not None:
+        return postgres.finish_job(identifier, result, expected_attempt=expected_attempt)
     with transaction() as db:
         ensure_jobs(db)
         updated = db.execute(
@@ -160,6 +192,9 @@ def finish_job(identifier: str, result: dict, *, expected_attempt: int) -> bool:
 
 
 def fail_job(identifier: str, message: str, *, expected_attempt: int) -> bool:
+    postgres = _postgres_jobs()
+    if postgres is not None:
+        return postgres.fail_job(identifier, message, expected_attempt=expected_attempt)
     with transaction() as db:
         ensure_jobs(db)
         updated = db.execute(
@@ -171,6 +206,9 @@ def fail_job(identifier: str, message: str, *, expected_attempt: int) -> bool:
 
 
 def pending_jobs(limit=10) -> list[str]:
+    postgres = _postgres_jobs()
+    if postgres is not None:
+        return postgres.pending_jobs(limit)
     with transaction() as db:
         ensure_jobs(db)
         timestamp = now()
