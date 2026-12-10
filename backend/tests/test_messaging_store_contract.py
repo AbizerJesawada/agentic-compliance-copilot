@@ -4,6 +4,7 @@ import os
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from app.core import workspace_store
@@ -118,6 +119,56 @@ class PostgresMessagingStoreTests(MessagingStoreContract, unittest.TestCase):
 
         with psycopg.connect(POSTGRES_URL) as connection:
             connection.execute("TRUNCATE conversation_messages, answer_feedback RESTART IDENTITY")
+
+
+@unittest.skipUnless(_postgres_available(), "set COMPLIANCE_TEST_POSTGRES_URL and install requirements-scaling")
+class MessagingApiWiringTests(unittest.TestCase):
+    def setUp(self):
+        import psycopg
+
+        with psycopg.connect(POSTGRES_URL) as connection:
+            connection.execute(SCHEMA_PATH.read_text(encoding="utf-8"))
+            connection.execute(
+                "TRUNCATE conversation_messages, answer_feedback RESTART IDENTITY"
+            )
+        self.settings = SimpleNamespace(
+            storage_backend="postgres", postgres_url=POSTGRES_URL,
+        )
+
+    def test_service_functions_use_postgres(self):
+        with patch.object(conversation_memory, "settings", self.settings), patch.object(
+            user_feedback, "settings", self.settings,
+        ):
+            conversation_memory.save_conversation_turn(
+                "session-1", "Question", "Answer", "alice",
+            )
+            self.assertEqual(
+                [item["content"] for item in conversation_memory.load_conversation(
+                    "session-1", "alice",
+                )],
+                ["Question", "Answer"],
+            )
+            self.assertEqual(
+                [item["session_id"] for item in conversation_memory.list_conversation_sessions("alice")],
+                ["session-1"],
+            )
+            feedback = user_feedback.save_answer_feedback(
+                "session-1", "Question", True, "alice", "useful",
+            )
+            self.assertTrue(feedback["helpful"])
+            self.assertEqual(
+                [item["query"] for item in user_feedback.list_answer_feedback("alice")],
+                ["Question"],
+            )
+        import psycopg
+
+        with psycopg.connect(POSTGRES_URL) as connection:
+            self.assertEqual(
+                connection.execute("SELECT COUNT(*) FROM conversation_messages").fetchone()[0], 2,
+            )
+            self.assertEqual(
+                connection.execute("SELECT COUNT(*) FROM answer_feedback").fetchone()[0], 1,
+            )
 
 
 if __name__ == "__main__":

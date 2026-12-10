@@ -170,6 +170,7 @@ place:
 - Document registry functions dispatch to `PostgresDocumentRegistry`.
 - Control-review list/save/review functions dispatch to `PostgresReviewStore`.
 - Obligation report create/list/get/review/export uses `ObligationReportStore`.
+- Conversation turns, session summaries and feedback dispatch to `MessagingStore`.
 - SQLite and Postgres adapters cover create/list/get/review with atomic audit.
 - `impact_reports`, `evidence_investigations`, `control_monitors`,
   `control_remediations` and `monitor_alerts` are in the Postgres core schema and
@@ -183,7 +184,6 @@ found SQLite-only domains that still have no Postgres adapter.
 
 - auditor-room service/API wiring (access-row adapter is now ported)
 - assurance-record API wiring used by auditor-room and other assurance surfaces
-- conversations and feedback
 - agent runs
 - risk reports
 - document jobs and worker

@@ -65,7 +65,18 @@ def _ensure(db) -> None:
     mark_legacy_imported(db, "conversations")
 
 
+def _postgres_messaging():
+    if settings.storage_backend != "postgres":
+        return None
+    from app.services.messaging_store import PostgresMessagingStore
+
+    return PostgresMessagingStore(settings.postgres_url)
+
+
 def load_conversation(session_id: str, owner: str) -> list[dict]:
+    postgres = _postgres_messaging()
+    if postgres is not None:
+        return postgres.load_conversation(session_id, owner)
     with transaction() as db:
         _ensure(db)
         rows = db.execute(
@@ -80,6 +91,9 @@ def load_conversation(session_id: str, owner: str) -> list[dict]:
 
 
 def save_conversation_turn(session_id: str, query: str, answer: str, owner: str) -> None:
+    postgres = _postgres_messaging()
+    if postgres is not None:
+        return postgres.save_conversation_turn(session_id, query, answer, owner)
     session_key(owner, session_id)  # validate before touching the database
     timestamp = datetime.now(timezone.utc).isoformat()
     with transaction() as db:
@@ -119,6 +133,9 @@ def format_conversation_history(messages: list[dict]) -> str:
 
 
 def list_conversation_sessions(owner: str) -> list[dict]:
+    postgres = _postgres_messaging()
+    if postgres is not None:
+        return postgres.list_conversation_sessions(owner)
     key = owner_key(owner)
     with transaction() as db:
         _ensure(db)

@@ -35,6 +35,14 @@ def _ensure(db) -> None:
     mark_legacy_imported(db, "feedback")
 
 
+def _postgres_messaging():
+    if settings.storage_backend != "postgres":
+        return None
+    from app.services.messaging_store import PostgresMessagingStore
+
+    return PostgresMessagingStore(settings.postgres_url)
+
+
 def save_answer_feedback(
     session_id: str | None,
     query: str,
@@ -42,6 +50,9 @@ def save_answer_feedback(
     owner: str,
     comment: str | None = None,
 ) -> dict:
+    postgres = _postgres_messaging()
+    if postgres is not None:
+        return postgres.save_answer_feedback(session_id, query, helpful, owner, comment)
     entry = {
         "id": str(uuid4()),
         "owner": owner,
@@ -69,6 +80,9 @@ def list_answer_feedback(
     helpful: bool | None = None,
     include_legacy: bool = False,
 ) -> list[dict]:
+    postgres = _postgres_messaging()
+    if postgres is not None:
+        return postgres.list_answer_feedback(owner, helpful, include_legacy)
     with transaction() as db:
         _ensure(db)
         sql = f"SELECT {', '.join(COLUMNS)} FROM answer_feedback WHERE (owner = ?"
