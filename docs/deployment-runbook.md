@@ -61,3 +61,20 @@ The application fails closed at startup unless all of the above are present.
 - independent security review
 - independent accuracy evaluation
 - legal/privacy sign-off and named operations owner
+
+## Local multi-replica smoke result
+
+A local stack with 3 backend replicas, Postgres/pgvector, Redis, Moto and Caddy
+was started from `deploy/scaling/stack.yml`.
+
+Observed:
+
+- all 3 backend replicas healthy
+- `/api/ready` returned 200 with Postgres/Redis/S3 enabled
+- 12 health requests distributed 4/4/4 across replicas
+- after one replica was stopped, 30/30 requests still returned 200
+- restarting the stopped replica restored 3 healthy replicas
+
+This proves local topology and failover behavior only. It is not a production
+deployment and does not satisfy the external proof gates.
+

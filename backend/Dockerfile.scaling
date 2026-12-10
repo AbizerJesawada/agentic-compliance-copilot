@@ -1,0 +1,9 @@
+FROM compliance-pilot-7ec0312416e31a0b-backend:latest
+
+USER root
+COPY backend/requirements-scaling.txt /tmp/requirements-scaling.txt
+RUN pip install --no-cache-dir -r /tmp/requirements-scaling.txt
+COPY backend/app /workspace/backend/app
+USER compliance
+
+CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
