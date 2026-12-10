@@ -83,7 +83,18 @@ def _ensure(db) -> None:
     mark_legacy_imported(db, "documents")
 
 
+def _postgres_registry():
+    if settings.storage_backend != "postgres":
+        return None
+    from app.services.document_registry_store import PostgresDocumentRegistry
+
+    return PostgresDocumentRegistry(settings.postgres_url)
+
+
 def load_registry() -> list[dict]:
+    postgres = _postgres_registry()
+    if postgres is not None:
+        return postgres.load_registry()
     with transaction() as db:
         _ensure(db)
         rows = db.execute(
@@ -102,6 +113,12 @@ def register_document(
     character_count: int,
     owner: str,
 ) -> dict:
+    postgres = _postgres_registry()
+    if postgres is not None:
+        return postgres.register_document(
+            original_filename, saved_filename, file_path, extracted_text_path,
+            chunks_path, size_bytes, character_count, owner,
+        )
     with transaction() as db:
         return _register_document(
             db, original_filename, saved_filename, file_path, extracted_text_path,
@@ -186,6 +203,9 @@ def retrieval_documents(*, include_history: bool = False) -> list[dict]:
     Historical mode permits indexed superseded versions, not failed uploads.
     A newer failed upload still supersedes its predecessor in default mode.
     """
+    postgres = _postgres_registry()
+    if postgres is not None:
+        return postgres.retrieval_documents(include_history=include_history)
     with transaction() as db:
         _ensure(db)
         predicate = ("status IN ('indexed', 'superseded') AND chunks_path IS NOT NULL"
@@ -198,6 +218,9 @@ def retrieval_documents(*, include_history: bool = False) -> list[dict]:
 
 
 def get_document(document_id: str) -> dict | None:
+    postgres = _postgres_registry()
+    if postgres is not None:
+        return postgres.get_document(document_id)
     with transaction() as db:
         _ensure(db)
         row = db.execute(
@@ -207,11 +230,17 @@ def get_document(document_id: str) -> dict | None:
 
 
 def delete_document(document_id: str) -> bool:
+    postgres = _postgres_registry()
+    if postgres is not None:
+        return postgres.delete_document(document_id)
     with transaction() as db:
         return _delete_document(db, document_id)
 
 
 def record_index_recovery(document_id: str, chunks_path: Path, username: str, count: int) -> bool:
+    postgres = _postgres_registry()
+    if postgres is not None:
+        return postgres.record_index_recovery(document_id, chunks_path, username, count)
     with transaction() as db:
         _ensure(db)
         result = db.execute(

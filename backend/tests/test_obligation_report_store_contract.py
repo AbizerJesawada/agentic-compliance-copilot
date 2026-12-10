@@ -13,6 +13,13 @@ from app.services.obligation_report_store import (
     PostgresObligationReportStore,
     SQLiteObligationReportStore,
 )
+from app.api.obligations import (
+    AnalysisRequest,
+    ReviewRequest,
+    analyze_obligations,
+    list_obligation_reports,
+    review_obligation_report,
+)
 
 
 POSTGRES_URL = os.environ.get("COMPLIANCE_TEST_POSTGRES_URL", "")
@@ -134,6 +141,61 @@ class PostgresObligationReportStoreTests(ObligationReportStoreContract, unittest
         with psycopg.connect(POSTGRES_URL) as connection:
             rows = connection.execute("SELECT action FROM audit_events ORDER BY sequence").fetchall()
         return [row[0] for row in rows]
+
+
+@unittest.skipUnless(_postgres_available(), "set COMPLIANCE_TEST_POSTGRES_URL and install requirements-scaling")
+class ObligationApiWiringTests(unittest.TestCase):
+    def setUp(self):
+        import psycopg
+
+        with psycopg.connect(POSTGRES_URL) as connection:
+            connection.execute(SCHEMA_PATH.read_text(encoding="utf-8"))
+            connection.execute("TRUNCATE obligation_reports, audit_events RESTART IDENTITY")
+
+    def test_switch_routes_obligation_api_to_postgres(self):
+        with patch(
+            "app.api.obligations.list_documents",
+            return_value=[{"id": "doc-1"}],
+        ), patch(
+            "app.api.obligations.read_document",
+            return_value={"id": "doc-1", "name": "doc.txt", "text": "Synthetic"},
+        ), patch(
+            "app.api.obligations.build_obligation_graph",
+            return_value=ANALYSIS,
+        ), patch(
+            "app.services.storage.backend", return_value="postgres",
+        ), patch(
+            "app.services.storage.postgres_url", return_value=POSTGRES_URL,
+        ):
+            report = analyze_obligations(
+                AnalysisRequest(document_ids=["doc-1"]),
+                {"username": "alice", "role": "analyst"},
+            )
+            self.assertEqual(report["status"], "pending_review")
+            self.assertEqual(
+                [item["id"] for item in list_obligation_reports(
+                    {"username": "alice", "role": "analyst"},
+                )["reports"]],
+                [report["id"]],
+            )
+            reviewed = review_obligation_report(
+                report["id"],
+                ReviewRequest(decision="accepted", note="Reviewed."),
+                {"username": "reviewer", "role": "reviewer"},
+            )
+        self.assertEqual(reviewed["status"], "accepted")
+        import psycopg
+
+        with psycopg.connect(POSTGRES_URL) as connection:
+            self.assertEqual(
+                connection.execute("SELECT COUNT(*) FROM obligation_reports").fetchone()[0], 1,
+            )
+            actions = [
+                row[0] for row in connection.execute(
+                    "SELECT action FROM audit_events ORDER BY sequence"
+                ).fetchall()
+            ]
+        self.assertEqual(actions, ["obligations.analyzed", "obligations.reviewed"])
 
 
 if __name__ == "__main__":

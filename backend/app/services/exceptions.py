@@ -30,7 +30,7 @@ def presentation(record: dict, *, on: date | None = None) -> dict:
     return {**record, "data": {**data, "derived_state": state}}
 
 
-def propose(db, user: dict, data: dict, *, source: dict) -> dict:
+def propose(records, user: dict, data: dict, *, source: dict) -> dict:
     for key in ("control_key", "reason", "compensating_control", "source_document_id", "source_quote"):
         require_text(data[key], key)
     start, end = date.fromisoformat(data["valid_from"]), date.fromisoformat(data["expires_on"])
@@ -40,23 +40,23 @@ def propose(db, user: dict, data: dict, *, source: dict) -> dict:
         raise HTTPException(422, "An expired exception cannot be proposed.")
     previous_id = data.get("renews_exception_id")
     if previous_id:
-        previous = store.get_record(db, previous_id, "exception", user)
+        previous = records.get_record(previous_id, "exception", user)
         if previous["owner"] != user["username"] or any(previous["data"][key] != data[key] for key in ("scope", "control_key")):
             raise HTTPException(422, "Renewals must reference your own exception with the exact same control and scope.")
         if previous["data"]["status"] not in {"approved", "revoked"}:
             raise HTTPException(422, "Only previously approved exceptions can be renewed.")
-    record = store.create_record(db, "exception", user["username"], {
+    record = records.create_record("exception", user["username"], {
         **data, "status": "pending_review", "source": source,
         "approved_at": None, "revoked_at": None,
     }, "exception.proposed")
     return presentation(record)
 
 
-def decide(db, record_id: str, user: dict, decision: str, expected_revision: int, note: str) -> dict:
+def decide(records, record_id: str, user: dict, decision: str, expected_revision: int, note: str) -> dict:
     if user["role"] not in {"reviewer", "admin"}:
         raise HTTPException(403, "Reviewer access is required.")
     require_text(note, "Reviewer note")
-    record = store.get_record(db, record_id, "exception", user)
+    record = records.get_record(record_id, "exception", user)
     if record["revision"] != expected_revision:
         raise HTTPException(409, "This record changed. Reload before deciding.")
     if record["owner"] == user["username"]:
@@ -76,5 +76,5 @@ def decide(db, record_id: str, user: dict, decision: str, expected_revision: int
     elif decision == "revoke":
         data["revoked_at"] = timestamp
         data["revocation_note"] = note
-    return presentation(store.revise_record(db, record_id, "exception", user, data,
-                                           "exception." + data["status"], expected_revision=expected_revision))
+    return presentation(records.revise_record(record_id, "exception", user, data,
+                                              "exception." + data["status"], expected_revision=expected_revision))

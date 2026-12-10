@@ -7,6 +7,7 @@ against the core schema. The adapter is not wired yet.
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 from typing import Protocol
 from uuid import uuid4
@@ -34,6 +35,7 @@ class AssuranceRecordStore(Protocol):
     def get_record(self, record_id, kind, user) -> dict: ...
     def list_records(self, kind, user, *, limit=50, offset=0) -> list[dict]: ...
     def revise_record(self, record_id, kind, user, data, action, *, expected_revision) -> dict: ...
+    def historical_records(self, user, known_at) -> list[dict]: ...
 
 
 class SQLiteAssuranceRecordStore:
@@ -66,6 +68,28 @@ class SQLiteAssuranceRecordStore:
                 if error.status_code == 409:
                     raise AssuranceConflictError("Assurance record revision conflict.") from error
                 raise
+
+    def historical_records(self, user, known_at):
+        with transaction() as db:
+            assurance_store.prepare(db)
+            sql = (
+                "SELECT sequence,record_id,kind,owner,recorded_at,revision,action,actor,data "
+                "FROM assurance_events WHERE kind IN ('exception','policy_timeline','live_run','vendor_evaluation') "
+                "AND recorded_at<=?"
+            )
+            args = [known_at.isoformat()]
+            if user["role"] not in {"reviewer", "admin"}:
+                sql += " AND owner=?"
+                args.append(user["username"])
+            rows = db.execute(sql, tuple(args)).fetchall()
+        return [
+            {
+                "sequence": row[0], "id": row[1], "kind": row[2], "owner": row[3],
+                "recorded_at": row[4], "revision": row[5], "action": row[6],
+                "actor": row[7], "data": json.loads(row[8]),
+            }
+            for row in rows
+        ]
 
 
 class PostgresAssuranceRecordStore:
@@ -175,3 +199,27 @@ class PostgresAssuranceRecordStore:
             record.update(data=data, updated_at=updated, revision=int(record["revision"]) + 1)
             self._event(connection, record, user["username"], action)
             return record
+
+    def historical_records(self, user, known_at):
+        with self._connect() as connection:
+            sql = (
+                "SELECT sequence,record_id,kind,owner,recorded_at,revision,action,actor,data "
+                "FROM assurance_events WHERE kind IN "
+                "('exception','policy_timeline','live_run','vendor_evaluation') "
+                "AND recorded_at <= %s"
+            )
+            args = [known_at]
+            if user["role"] not in {"reviewer", "admin"}:
+                sql += " AND owner = %s"
+                args.append(user["username"])
+            rows = connection.execute(sql, tuple(args)).fetchall()
+        return [
+            {
+                "sequence": row["sequence"], "id": row["record_id"], "kind": row["kind"],
+                "owner": row["owner"],
+                "recorded_at": row["recorded_at"].astimezone(timezone.utc).isoformat(),
+                "revision": row["revision"], "action": row["action"],
+                "actor": row["actor"], "data": row["data"],
+            }
+            for row in rows
+        ]

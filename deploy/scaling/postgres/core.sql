@@ -181,6 +181,95 @@ CREATE INDEX IF NOT EXISTS obligation_reports_recent
 CREATE INDEX IF NOT EXISTS obligation_reports_owner
     ON obligation_reports (owner, created_at DESC);
 
+CREATE TABLE IF NOT EXISTS impact_reports (
+    id TEXT PRIMARY KEY,
+    owner TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending_review'
+        CHECK (status IN ('pending_review', 'reviewed', 'changes_requested')),
+    data JSONB NOT NULL,
+    reviewer TEXT,
+    reviewed_at TIMESTAMPTZ,
+    note TEXT
+);
+CREATE INDEX IF NOT EXISTS impact_reports_owner
+    ON impact_reports (owner, created_at DESC);
+CREATE INDEX IF NOT EXISTS impact_reports_recent
+    ON impact_reports (created_at DESC);
+
+CREATE TABLE IF NOT EXISTS evidence_investigations (
+    id TEXT PRIMARY KEY,
+    owner TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL,
+    claim TEXT NOT NULL,
+    finding TEXT NOT NULL,
+    data JSONB NOT NULL,
+    decision TEXT CHECK (decision IN ('supported', 'contradicted', 'more_evidence_needed')),
+    reviewer TEXT,
+    reviewed_at TIMESTAMPTZ,
+    note TEXT
+);
+CREATE INDEX IF NOT EXISTS investigations_by_owner
+    ON evidence_investigations (owner, created_at DESC, id);
+CREATE INDEX IF NOT EXISTS investigations_recent
+    ON evidence_investigations (created_at DESC, id);
+
+CREATE TABLE IF NOT EXISTS control_monitors (
+    id TEXT PRIMARY KEY,
+    control_name TEXT NOT NULL,
+    baseline_id TEXT NOT NULL UNIQUE,
+    impact_id TEXT,
+    max_age_days INTEGER NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS control_monitors_recent
+    ON control_monitors (created_at DESC, id);
+
+CREATE TABLE IF NOT EXISTS control_remediations (
+    id TEXT PRIMARY KEY,
+    monitor_id TEXT NOT NULL,
+    opened_at TIMESTAMPTZ NOT NULL,
+    plan TEXT NOT NULL,
+    due_on DATE NOT NULL,
+    verification_id TEXT UNIQUE,
+    closed_at TIMESTAMPTZ,
+    note TEXT,
+    reviewer TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_open_remediation
+    ON control_remediations (monitor_id) WHERE closed_at IS NULL;
+CREATE INDEX IF NOT EXISTS monitor_remediations
+    ON control_remediations (monitor_id, opened_at DESC);
+
+CREATE TABLE IF NOT EXISTS monitor_alerts (
+    monitor_id TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    opened TIMESTAMPTZ NOT NULL,
+    resolved TIMESTAMPTZ,
+    PRIMARY KEY (monitor_id, subject, kind)
+);
+CREATE INDEX IF NOT EXISTS monitor_alerts_open
+    ON monitor_alerts (resolved, opened DESC, monitor_id);
+
+CREATE TABLE IF NOT EXISTS monitor_scan (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    due TIMESTAMPTZ NOT NULL DEFAULT now(),
+    lease TEXT,
+    lease_until TIMESTAMPTZ,
+    failures INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS auditor_room_access (
+    room_id TEXT PRIMARY KEY,
+    token_sha256 TEXT NOT NULL,
+    snapshot JSONB NOT NULL,
+    expires_at DOUBLE PRECISION NOT NULL,
+    max_views INTEGER NOT NULL CHECK (max_views BETWEEN 1 AND 1000),
+    views INTEGER NOT NULL DEFAULT 0,
+    revoked BOOLEAN NOT NULL DEFAULT FALSE
+);
+
 CREATE TABLE IF NOT EXISTS agent_runs (
     id TEXT PRIMARY KEY,
     owner TEXT NOT NULL,
