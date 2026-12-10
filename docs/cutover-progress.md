@@ -182,6 +182,7 @@ place:
 - Document text reads go through an object-manifest facade when Postgres storage is enabled.
 - New chunk indexing and removal update Postgres lexical and dense indexes.
 - Successful uploads merge source/extracted/chunks into the object manifest; failures roll the registry row back.
+- Document content and comparison endpoints read through the object-aware facade.
 - SQLite and Postgres adapters cover create/list/get/review with atomic audit.
 - `impact_reports`, `evidence_investigations`, `control_monitors`,
   `control_remediations` and `monitor_alerts` are in the Postgres core schema and
@@ -193,6 +194,7 @@ found SQLite-only domains that still have no Postgres adapter.
 
 ## Remaining SQLite-only domains
 
+- history-mode search in Postgres or an explicit cutover policy
 - single switch enablement with dual-run and rollback verification
 
 These must be ported before the single switch can be enabled without splitting

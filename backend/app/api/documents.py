@@ -764,16 +764,20 @@ def get_document_content(document_id: str, preview_chars: int = 0):
         )
 
     extracted_text_path = document.get("extracted_text_path")
-
-    if not extracted_text_path or not Path(extracted_text_path).exists():
+    if not extracted_text_path:
         raise HTTPException(
             status_code=404,
             detail="Extracted text file was not found for this document.",
         )
+    try:
+        from app.services.document_files import read_text
 
-    extracted_text = Path(extracted_text_path).read_text(
-        encoding="utf-8",
-    )
+        extracted_text = read_text(document, "extracted_text_path")
+    except (OSError, KeyError, UnicodeError) as error:
+        raise HTTPException(
+            status_code=404,
+            detail="Extracted text file was not found for this document.",
+        ) from error
 
     return {
         "document_id": document_id,
@@ -803,8 +807,16 @@ def compare_two_documents(request: CompareRequest, user: CurrentUser):
             detail="Extracted text files were not found.",
         )
 
-    document_a_text = Path(document_a_path).read_text(encoding="utf-8")
-    document_b_text = Path(document_b_path).read_text(encoding="utf-8")
+    try:
+        from app.services.document_files import read_text
+
+        document_a_text = read_text(document_a, "extracted_text_path")
+        document_b_text = read_text(document_b, "extracted_text_path")
+    except (OSError, KeyError, UnicodeError) as error:
+        raise HTTPException(
+            status_code=404,
+            detail="Extracted text files were not found.",
+        ) from error
 
     try:
         comparison = compare_documents(
