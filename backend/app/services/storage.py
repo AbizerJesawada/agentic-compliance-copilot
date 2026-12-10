@@ -28,6 +28,10 @@ from app.services.impact_report_store import (
     PostgresImpactReportStore,
     SQLiteImpactReportStore,
 )
+from app.services.obligation_report_store import (
+    PostgresObligationReportStore,
+    SQLiteObligationReportStore,
+)
 
 
 def backend() -> str:
@@ -42,6 +46,12 @@ def impact_report_store():
     if backend() == "postgres":
         return PostgresImpactReportStore(postgres_url())
     return SQLiteImpactReportStore()
+
+
+def obligation_report_store():
+    if backend() == "postgres":
+        return PostgresObligationReportStore(postgres_url())
+    return SQLiteObligationReportStore()
 
 
 def evidence_investigation_store():
