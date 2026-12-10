@@ -184,6 +184,7 @@ place:
 - Successful uploads merge source/extracted/chunks into the object manifest; failures roll the registry row back.
 - Document content and comparison endpoints read through the object-aware facade.
 - Postgres search is current-only; explicit history requests fail closed instead of falling back to SQLite/Chroma.
+- Startup now fails closed unless Postgres mode has Postgres, identity, Redis and object-storage configured.
 - SQLite and Postgres adapters cover create/list/get/review with atomic audit.
 - `impact_reports`, `evidence_investigations`, `control_monitors`,
   `control_remediations` and `monitor_alerts` are in the Postgres core schema and
