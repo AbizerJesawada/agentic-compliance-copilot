@@ -173,6 +173,7 @@ place:
 - Conversation turns, session summaries and feedback dispatch to `MessagingStore`.
 - Agent-run create/list/get/review/export uses `AgentRunStore`.
 - Risk-report save/list/export uses `RiskReportStore`.
+- Exception list/get/propose/review use `AssuranceRecordStore`.
 - SQLite and Postgres adapters cover create/list/get/review with atomic audit.
 - `impact_reports`, `evidence_investigations`, `control_monitors`,
   `control_remediations` and `monitor_alerts` are in the Postgres core schema and
