@@ -78,3 +78,18 @@ Observed:
 This proves local topology and failover behavior only. It is not a production
 deployment and does not satisfy the external proof gates.
 
+## Local load/failure observation
+
+`backend/scripts/scaling_load_test.py` was run against the local stack:
+
+- 300 requests, concurrency 30, no failed replica: 0 errors
+- one replica killed before Caddy health checks: 20/300 errors
+- after adding active upstream health checks and waiting 12 seconds:
+  300/300 requests succeeded with one replica down
+- local p50 was about 2.05 s on this Windows/Docker host
+
+The failed-replica test exposed a real requirement: passive retries alone are
+not enough. Active upstream health checks are required before any production
+load/RTO claim.
+
+
