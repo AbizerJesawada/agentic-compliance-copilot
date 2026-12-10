@@ -1,0 +1,171 @@
+name: compliance-scaling-stack
+
+x-backend: &backend
+  image: compliance-scaling-backend:local
+  build:
+    context: ../..
+    dockerfile: backend/Dockerfile.scaling
+  env_file: []
+  environment: &backend-env
+    COMPLIANCE_ENV: production
+    COMPLIANCE_DATA_DIR: /workspace/data
+    COMPLIANCE_CORS_ORIGINS: https://localhost:8443
+    COMPLIANCE_DEMO_ACCOUNTS: "0"
+    COMPLIANCE_STORAGE_BACKEND: postgres
+    COMPLIANCE_IDENTITY_BACKEND: postgres
+    COMPLIANCE_RATE_LIMIT_BACKEND: redis
+    COMPLIANCE_POSTGRES_URL: postgresql://compliance:compliance-dev-only@pgvector:5432/compliance
+    COMPLIANCE_REDIS_URL: redis://redis:6379/0
+    COMPLIANCE_S3_ENDPOINT: http://moto:5000
+    COMPLIANCE_S3_ACCESS_KEY: compliance
+    COMPLIANCE_S3_SECRET_KEY: compliance-dev-only
+    COMPLIANCE_S3_BUCKET: compliance
+    TOKEN_SECRET: local-scaling-stack-secret-32bytes!!
+    HF_HUB_OFFLINE: "1"
+    TRANSFORMERS_OFFLINE: "1"
+    GOOGLE_API_KEY: ""
+    OPENAI_API_KEY: ""
+    ANTHROPIC_API_KEY: ""
+    OLLAMA_BASE_URL: ""
+  volumes:
+    - workspace_data:/workspace/data
+  networks: [app]
+  read_only: true
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,size=256m,mode=1777
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 256
+  mem_limit: 3g
+  restart: unless-stopped
+
+x-backend-service: &backend-service
+  <<: *backend
+  command: [python, -m, uvicorn, app.main:app, --host, 0.0.0.0, --port, "8000"]
+  depends_on:
+    pgvector:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    object-init:
+      condition: service_completed_successfully
+  healthcheck:
+    test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3).close()"]
+    interval: 10s
+    timeout: 5s
+    retries: 30
+    start_period: 60s
+
+services:
+  pgvector:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: compliance
+      POSTGRES_PASSWORD: compliance-dev-only
+      POSTGRES_DB: compliance
+    volumes:
+      - ./postgres/core.sql:/docker-entrypoint-initdb.d/01-core.sql:ro
+      - ./postgres/dense.sql:/docker-entrypoint-initdb.d/02-dense.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U compliance -d compliance"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks: [app]
+
+  redis:
+    image: redis:7
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks: [app]
+
+  moto:
+    image: motoserver/moto:latest
+    networks: [app]
+
+  object-init:
+    image: compliance-scaling-backend:local
+    depends_on:
+      moto:
+        condition: service_started
+    entrypoint: [python, -c]
+    command:
+      - |
+        import time, boto3
+        for _ in range(60):
+            try:
+                s3=boto3.client('s3', endpoint_url='http://moto:5000', aws_access_key_id='compliance', aws_secret_access_key='compliance-dev-only', region_name='us-east-1')
+                s3.create_bucket(Bucket='compliance')
+                print('bucket ready'); break
+            except Exception:
+                time.sleep(2)
+        else:
+            raise SystemExit('bucket init failed')
+    networks: [app]
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+
+  backend-1:
+    <<: *backend-service
+
+  backend-2:
+    <<: *backend-service
+
+  backend-3:
+    <<: *backend-service
+
+  document-worker:
+    <<: *backend
+    command: [python, -m, app.document_worker]
+    depends_on:
+      backend-1:
+        condition: service_healthy
+
+  monitor-worker:
+    <<: *backend
+    command: [python, -m, app.monitor_worker]
+    depends_on:
+      backend-1:
+        condition: service_healthy
+
+  proxy:
+    image: caddy:2.10.2-alpine
+    command: [caddy, run, --config, /etc/caddy/Caddyfile, --adapter, caddyfile]
+    ports:
+      - "127.0.0.1:8443:8443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    depends_on:
+      backend-1:
+        condition: service_healthy
+      backend-2:
+        condition: service_healthy
+      backend-3:
+        condition: service_healthy
+    networks: [app]
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m,mode=1777
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+
+networks:
+  app: {}
+
+volumes:
+  pgdata:
+  redisdata:
+  workspace_data:
+  caddydata:
+  caddyconfig:
