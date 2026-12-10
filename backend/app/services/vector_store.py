@@ -225,6 +225,10 @@ def _trusted_match(match, by_source, by_id):
 
 
 def index_chunks_file(chunks_path: Path, *, document: dict | None = None) -> dict:
+    if settings.storage_backend == "postgres":
+        from app.services.postgres_index_writes import index_chunks
+
+        return index_chunks(chunks_path, document=document, embed=_embedding_function())
     with INDEX_WRITE_LOCK:
         return _index_chunks_file(chunks_path, document=document)
 
@@ -271,6 +275,11 @@ def _index_chunks_file(chunks_path: Path, *, document: dict | None = None) -> di
 
 
 def remove_document_chunks(source: Path, chunk_files: set[Path]) -> None:
+    if settings.storage_backend == "postgres":
+        from app.services.postgres_index_writes import remove_chunks
+
+        remove_chunks(source=str(source), chunk_files={str(path) for path in chunk_files})
+        return
     with INDEX_WRITE_LOCK:
         if not Path(CHROMA_DIR).exists():
             return
