@@ -15,6 +15,14 @@ REVIEW_QUEUE_DIR = settings.data_dir / "review_queue"
 REVIEW_QUEUE_FILE = REVIEW_QUEUE_DIR / "controls.json"
 VALID_DECISIONS = {"approved", "rejected"}
 
+
+def _postgres_review():
+    if settings.storage_backend != "postgres":
+        return None
+    from app.services.core_review_store import PostgresReviewStore
+
+    return PostgresReviewStore(settings.postgres_url)
+
 COLUMNS = (
     "id", "control_name", "evidence", "recommendation", "status",
     "discovered_from_query", "created_at", "reviewed_at", "reviewer",
@@ -59,6 +67,9 @@ def _ensure(db) -> None:
 
 
 def load_controls() -> list[dict]:
+    postgres = _postgres_review()
+    if postgres is not None:
+        return postgres.load_controls()
     with transaction() as db:
         _ensure(db)
         rows = db.execute(
@@ -68,6 +79,9 @@ def load_controls() -> list[dict]:
 
 
 def save_pending_controls(discovered_controls: list[dict], query: str) -> list[dict]:
+    postgres = _postgres_review()
+    if postgres is not None:
+        return postgres.save_pending_controls(discovered_controls, query)
     with transaction() as db:
         return _save_pending_controls(db, discovered_controls, query)
 
@@ -137,6 +151,10 @@ def review_control(
 ) -> dict:
     if decision not in VALID_DECISIONS:
         raise ValueError("Decision must be either 'approved' or 'rejected'.")
+
+    postgres = _postgres_review()
+    if postgres is not None:
+        return postgres.review_control(control_id, decision, reviewer, review_note)
 
     with transaction() as db:
         _ensure(db)

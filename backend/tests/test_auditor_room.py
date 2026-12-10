@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from app.api.access import current_user
 from app.api.auditor_room import router, PUBLIC_HEADERS
 from app.core import workspace_store
+from app.core.config import settings
 from app.core.workflow_limits import workflow_limiter
 from app.services import assurance_store, audit_trail, auditor_room
 
@@ -165,6 +166,10 @@ class AuditorRoomTests(unittest.TestCase):
         self.assertEqual(draft["data"]["items"][0]["redacted_text"],
                          "[REDACTED] [REDACTED] [REDACTED] [REDACTED]")
 
+    @unittest.skipIf(
+        settings.rate_limit_backend == "redis",
+        "SQLite rate-limit events are not used by the Redis backend",
+    )
     def test_shared_ip_and_room_throttling(self):
         published = self.publish()
         ip_bucket = hashlib.sha256(b"testclient").hexdigest()

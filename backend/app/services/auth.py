@@ -17,8 +17,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from app.core.config import settings
-from app.core.migrations import ensure_schema_objects
-from app.core.workspace_store import transaction
+from app.services.auth_store import IdentityStore, SQLiteIdentityStore
 
 SESSION_COOKIE = "compliance_session"
 
@@ -29,6 +28,13 @@ MIN_PASSWORD_LENGTH = 12
 
 # A fixed dummy hash keeps failed-login timing close to a successful lookup.
 _DUMMY_HASH = "scrypt$" + ("0" * 32) + "$" + ("0" * 128)
+
+
+def _identity_store() -> IdentityStore:
+    if settings.identity_backend == "postgres":
+        from app.services.auth_store import PostgresIdentityStore
+        return PostgresIdentityStore(settings.postgres_url)
+    return SQLiteIdentityStore(USERS_FILE)
 
 
 def hash_password(password: str) -> str:
@@ -58,18 +64,11 @@ def validate_password(password: str) -> None:
 
 
 def load_users() -> list[dict]:
-    if not USERS_FILE.exists():
-        return []
-    payload = json.loads(USERS_FILE.read_text(encoding="utf-8"))
-    return payload if isinstance(payload, list) else []
+    return _identity_store().list_users()
 
 
 def save_users(users: list[dict]) -> None:
-    USERS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    USERS_FILE.write_text(
-        json.dumps(users, indent=2, ensure_ascii=False),
-        encoding="utf-8",
-    )
+    _identity_store().save_users(users)
 
 
 def create_user(username: str, password: str, role: str) -> dict:
@@ -82,9 +81,7 @@ def create_user(username: str, password: str, role: str) -> dict:
     save_users(users)
     # Account creation doubles as password/role replacement in the CLI. Revoke
     # all existing sessions so replacing credentials never preserves old access.
-    with transaction() as db:
-        ensure_schema_objects(db, 9)
-        db.execute("DELETE FROM auth_sessions WHERE username = ?", (username,))
+    _identity_store().delete_user_sessions(username)
     return {"username": username, "role": role}
 
 
@@ -116,14 +113,12 @@ def create_token(username: str, role: str) -> str:
         hashlib.sha256,
     ).hexdigest()
     token = f"{signature}.{encoded_payload}"
-    now = datetime.now(timezone.utc).timestamp()
-    with transaction() as db:
-        ensure_schema_objects(db, 9)
-        db.execute("DELETE FROM auth_sessions WHERE expires_at <= ?", (now,))
-        db.execute(
-            "INSERT INTO auth_sessions VALUES (?, ?, ?, ?)",
-            (_token_hash(token), username, role, datetime.fromisoformat(payload["expires_at"]).timestamp()),
-        )
+    _identity_store().create_session(
+        _token_hash(token),
+        username,
+        role,
+        datetime.fromisoformat(payload["expires_at"]).timestamp(),
+    )
     return token
 
 
@@ -132,9 +127,7 @@ def _token_hash(token: str) -> str:
 
 
 def revoke_token(token: str) -> None:
-    with transaction() as db:
-        ensure_schema_objects(db, 9)
-        db.execute("DELETE FROM auth_sessions WHERE session_hash = ?", (_token_hash(token),))
+    _identity_store().delete_session(_token_hash(token))
 
 
 def verify_token(token: str) -> dict | None:
@@ -160,12 +153,10 @@ def verify_token(token: str) -> dict | None:
         return None
     if expires_at.tzinfo is None or datetime.now(timezone.utc) >= expires_at:
         return None
-    with transaction() as db:
-        ensure_schema_objects(db, 9)
-        session = db.execute(
-            "SELECT username, role FROM auth_sessions WHERE session_hash = ? AND expires_at > ?",
-            (_token_hash(token), datetime.now(timezone.utc).timestamp()),
-        ).fetchone()
+    session = _identity_store().get_session(
+        _token_hash(token),
+        datetime.now(timezone.utc).timestamp(),
+    )
     if not session or session != (payload.get("username"), payload.get("role")):
         return None
     return payload

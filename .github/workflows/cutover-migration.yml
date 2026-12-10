@@ -1,0 +1,51 @@
+name: Cutover migration
+
+on:
+  pull_request:
+    paths:
+      - "backend/app/services/postgres_migration.py"
+      - "backend/tests/test_cutover_migration.py"
+      - "backend/app/services/agent_run_store.py"
+      - "backend/app/services/assurance_record_store.py"
+      - "backend/app/services/auth_store.py"
+      - "backend/app/services/document_job_store.py"
+      - "backend/app/services/document_registry_store.py"
+      - "backend/app/services/messaging_store.py"
+      - "backend/app/services/obligation_report_store.py"
+      - "backend/app/services/risk_report_store.py"
+      - "backend/requirements-scaling.txt"
+      - "deploy/scaling/postgres/core.sql"
+      - ".github/workflows/cutover-migration.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  migration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: compliance
+          POSTGRES_PASSWORD: compliance-dev-only
+          POSTGRES_DB: compliance
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U compliance -d compliance"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: python -m pip install python-dotenv==1.2.2 -r backend/requirements-scaling.txt
+      - run: python -m unittest tests.test_cutover_migration -v
+        working-directory: backend
+        env:
+          COMPLIANCE_TEST_POSTGRES_URL: postgresql://compliance:compliance-dev-only@127.0.0.1:5432/compliance

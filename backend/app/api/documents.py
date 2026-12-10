@@ -272,6 +272,24 @@ def process_uploaded_job(job: dict) -> dict:
         )
         if document_record["status"] == "uploaded" and index_result and index_result.get("indexed_count"):
             record_index_recovery(document_record["id"], chunks_path, user["username"], index_result["indexed_count"])
+        if settings.storage_backend == "postgres" and settings.s3_bucket:
+            from app.services.file_migration import store_document_files
+            from app.services.object_store import S3ObjectStore
+
+            try:
+                store_document_files(
+                    S3ObjectStore(
+                        settings.s3_endpoint, settings.s3_access_key,
+                        settings.s3_secret_key, settings.s3_bucket,
+                    ),
+                    document_record,
+                )
+            except Exception as error:
+                delete_document(document_record["id"])
+                raise HTTPException(
+                    status_code=503,
+                    detail="Document storage is unavailable. The upload was rolled back.",
+                ) from error
 
     log_action(
         action="document.uploaded",
@@ -746,16 +764,20 @@ def get_document_content(document_id: str, preview_chars: int = 0):
         )
 
     extracted_text_path = document.get("extracted_text_path")
-
-    if not extracted_text_path or not Path(extracted_text_path).exists():
+    if not extracted_text_path:
         raise HTTPException(
             status_code=404,
             detail="Extracted text file was not found for this document.",
         )
+    try:
+        from app.services.document_files import read_text
 
-    extracted_text = Path(extracted_text_path).read_text(
-        encoding="utf-8",
-    )
+        extracted_text = read_text(document, "extracted_text_path")
+    except (OSError, KeyError, UnicodeError) as error:
+        raise HTTPException(
+            status_code=404,
+            detail="Extracted text file was not found for this document.",
+        ) from error
 
     return {
         "document_id": document_id,
@@ -785,8 +807,16 @@ def compare_two_documents(request: CompareRequest, user: CurrentUser):
             detail="Extracted text files were not found.",
         )
 
-    document_a_text = Path(document_a_path).read_text(encoding="utf-8")
-    document_b_text = Path(document_b_path).read_text(encoding="utf-8")
+    try:
+        from app.services.document_files import read_text
+
+        document_a_text = read_text(document_a, "extracted_text_path")
+        document_b_text = read_text(document_b, "extracted_text_path")
+    except (OSError, KeyError, UnicodeError) as error:
+        raise HTTPException(
+            status_code=404,
+            detail="Extracted text files were not found.",
+        ) from error
 
     try:
         comparison = compare_documents(

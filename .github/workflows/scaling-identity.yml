@@ -1,0 +1,47 @@
+name: Scaling identity contract
+
+on:
+  pull_request:
+    paths:
+      - "backend/app/services/auth_store.py"
+      - "backend/app/services/auth.py"
+      - "backend/app/core/config.py"
+      - "backend/tests/test_identity_store_contract.py"
+      - "backend/tests/test_auth_postgres.py"
+      - "backend/requirements-scaling.txt"
+      - ".github/workflows/scaling-identity.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: compliance
+          POSTGRES_PASSWORD: compliance-dev-only
+          POSTGRES_DB: compliance
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U compliance -d compliance"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: python -m pip install python-dotenv==1.2.2 -r backend/requirements-dev.txt -r backend/requirements-scaling.txt
+      - run: python -m unittest tests.test_identity_store_contract tests.test_auth_postgres -v
+        working-directory: backend
+        env:
+          COMPLIANCE_IDENTITY_BACKEND: postgres
+          COMPLIANCE_POSTGRES_URL: postgresql://compliance:compliance-dev-only@127.0.0.1:5432/compliance
+          COMPLIANCE_TEST_POSTGRES_URL: postgresql://compliance:compliance-dev-only@127.0.0.1:5432/compliance

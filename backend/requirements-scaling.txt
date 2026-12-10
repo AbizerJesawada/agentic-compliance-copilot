@@ -1,0 +1,7 @@
+# Optional drivers for the scaling branch. The main CI does not install these.
+# The default application path remains SQLite-only until the adapters land.
+psycopg[binary]>=3.2,<4
+redis>=5,<8
+boto3>=1.34,<2
+# Needed by cutover parity tests that import the shipped FastAPI-backed stores.
+fastapi==0.139.0

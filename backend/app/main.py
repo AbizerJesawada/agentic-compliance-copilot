@@ -4,6 +4,8 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.services.cutover_readiness import assert_ready
+
 from app.api.authentication import router as auth_router
 from app.api.agent import router as agent_router
 from app.api.assistant import router as assistant_router
@@ -24,6 +26,8 @@ from app.core.workspace_store import initialize_database, transaction
 
 configure_logging()
 initialize_database()
+
+assert_ready()
 
 app = FastAPI(
     title="Agentic Compliance Copilot API",

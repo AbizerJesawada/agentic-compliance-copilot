@@ -1,8 +1,7 @@
 import json
-from datetime import date, datetime, timezone
-from sqlite3 import Row
+import sqlite3
+from datetime import date
 from typing import Annotated, Literal
-from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
@@ -10,12 +9,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.access import CurrentUser, limit_workflow, require_reviewer
 from app.api.change_impact import DocumentId, read_document
-from app.core.workspace_store import transaction
-from app.services.audit_trail import append_audit
 from app.services.change_impact import ImpactLimit
+from app.services.core_review_store import ReviewConflictError, ReviewNotFoundError
 from app.services.document_registry import list_documents
 from app.services.evidence_investigation import investigate
+from app.services.evidence_investigation_store import SQLiteEvidenceInvestigationStore
 from app.services.investigation_models import LocalModel, Provider
+from app.services.storage import evidence_investigation_store
 
 
 router = APIRouter(prefix="/evidence-investigations", tags=["Evidence investigations"])
@@ -49,24 +49,13 @@ class Disposition(RequestBody):
 
 
 def prepare_store(db):
-    db.row_factory = Row
-    db.execute(
-        "CREATE TABLE IF NOT EXISTS evidence_investigations ("
-        "id TEXT PRIMARY KEY, owner TEXT NOT NULL, created_at TEXT NOT NULL, "
-        "claim TEXT NOT NULL, finding TEXT NOT NULL, data TEXT NOT NULL, "
-        "decision TEXT CHECK (decision IN ('supported','contradicted','more_evidence_needed')), "
-        "reviewer TEXT, reviewed_at TEXT, note TEXT)"
-    )
-    db.execute("CREATE INDEX IF NOT EXISTS investigations_by_owner "
-               "ON evidence_investigations(owner, created_at DESC, id)")
-    db.execute("CREATE INDEX IF NOT EXISTS investigations_recent "
-               "ON evidence_investigations(created_at DESC, id)")
-
-
-SUMMARY = "id, owner, created_at, claim, finding, decision, reviewer, reviewed_at, note"
+    """Compatibility helper for SQLite-only control-monitoring queries."""
+    SQLiteEvidenceInvestigationStore._ensure(db)
 
 
 def visible_report(db, investigation_id, user):
+    db.row_factory = sqlite3.Row
+    prepare_store(db)
     row = db.execute(
         "SELECT * FROM evidence_investigations WHERE id = ?", (investigation_id,),
     ).fetchone()
@@ -100,40 +89,22 @@ def create_investigation(request: InvestigationRequest, user: CurrentUser):
                            use_model=request.use_model, verify_polar=request.verify_polar,
                            provider=request.provider, local_model=request.local_model,
                            adaptive_plan=request.adaptive_plan)
-    investigation_id = str(uuid4())
-    with transaction() as db:
-        prepare_store(db)
-        db.execute(
-            "INSERT INTO evidence_investigations (id, owner, created_at, claim, finding, data) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (investigation_id, user["username"], datetime.now(timezone.utc).isoformat(),
-             request.claim, analysis["finding"], json.dumps(analysis, ensure_ascii=False)),
-        )
-        append_audit(db, "investigation.created", user["username"], {
-            "investigation_id": investigation_id, "document_ids": ids, "finding": analysis["finding"],
-        })
-        return visible_report(db, investigation_id, user)
+    return evidence_investigation_store().create_investigation(
+        user["username"], request.claim, analysis, ids,
+    )
 
 
 @router.get("")
 def list_investigations(user: CurrentUser):
-    with transaction() as db:
-        prepare_store(db)
-        if user["role"] in {"reviewer", "admin"}:
-            rows = db.execute(f"SELECT {SUMMARY} FROM evidence_investigations ORDER BY created_at DESC, id LIMIT 50")
-        else:
-            rows = db.execute(
-                f"SELECT {SUMMARY} FROM evidence_investigations WHERE owner = ? ORDER BY created_at DESC, id LIMIT 50",
-                (user["username"],),
-            )
-        return {"investigations": [dict(row) for row in rows]}
+    return {"investigations": evidence_investigation_store().list_investigations(user)}
 
 
 @router.get("/{investigation_id}")
 def get_investigation(investigation_id: str, user: CurrentUser):
-    with transaction() as db:
-        prepare_store(db)
-        return visible_report(db, investigation_id, user)
+    try:
+        return evidence_investigation_store().get_investigation(investigation_id, user)
+    except ReviewNotFoundError as error:
+        raise HTTPException(404, "Investigation not found.") from error
 
 
 @router.get("/{investigation_id}/export")
@@ -147,18 +118,11 @@ def export_investigation(investigation_id: str, user: CurrentUser):
 
 @router.post("/{investigation_id}/review")
 def dispose(request: Disposition, investigation_id: str, user: Annotated[dict, Depends(require_reviewer)]):
-    with transaction() as db:
-        prepare_store(db)
-        visible_report(db, investigation_id, user)
-        result = db.execute(
-            "UPDATE evidence_investigations SET decision = ?, reviewer = ?, reviewed_at = ?, note = ? "
-            "WHERE id = ? AND decision IS NULL",
-            (request.decision, user["username"], datetime.now(timezone.utc).isoformat(),
-             request.note, investigation_id),
+    try:
+        return evidence_investigation_store().review_investigation(
+            investigation_id, request.decision, user["username"], request.note,
         )
-        if result.rowcount != 1:
-            raise HTTPException(409, "This investigation already has a reviewer decision.")
-        append_audit(db, "investigation.reviewed", user["username"], {
-            "investigation_id": investigation_id, "decision": request.decision,
-        })
-        return visible_report(db, investigation_id, user)
+    except ReviewNotFoundError as error:
+        raise HTTPException(404, "Investigation not found.") from error
+    except ReviewConflictError as error:
+        raise HTTPException(409, "This investigation already has a reviewer decision.") from error

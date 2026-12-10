@@ -225,6 +225,10 @@ def _trusted_match(match, by_source, by_id):
 
 
 def index_chunks_file(chunks_path: Path, *, document: dict | None = None) -> dict:
+    if settings.storage_backend == "postgres":
+        from app.services.postgres_index_writes import index_chunks
+
+        return index_chunks(chunks_path, document=document, embed=_embedding_function())
     with INDEX_WRITE_LOCK:
         return _index_chunks_file(chunks_path, document=document)
 
@@ -271,6 +275,11 @@ def _index_chunks_file(chunks_path: Path, *, document: dict | None = None) -> di
 
 
 def remove_document_chunks(source: Path, chunk_files: set[Path]) -> None:
+    if settings.storage_backend == "postgres":
+        from app.services.postgres_index_writes import remove_chunks
+
+        remove_chunks(source=str(source), chunk_files={str(path) for path in chunk_files})
+        return
     with INDEX_WRITE_LOCK:
         if not Path(CHROMA_DIR).exists():
             return
@@ -286,6 +295,25 @@ def remove_document_chunks(source: Path, chunk_files: set[Path]) -> None:
 
 
 def search_lexical_chunks(query: str, top_k: int = 5, *, include_history: bool = False) -> dict:
+    if settings.storage_backend == "postgres" and include_history:
+        raise RuntimeError(
+            "Historical search is disabled under the Postgres cutover policy; "
+            "use current-only retrieval until history is backfilled."
+        )
+    if settings.storage_backend == "postgres" and not include_history:
+        from app.services.postgres_lexical import PostgresLexicalIndex
+
+        limit = max(1, min(int(top_k), MAX_CANDIDATES))
+        with INDEX_WRITE_LOCK:
+            _, by_source, by_id = _registry_context(False)
+            if not by_source:
+                return {"query": query, "matches": []}
+            hits = PostgresLexicalIndex(settings.postgres_url).search(query, top_k=limit)
+            matches = [
+                match for hit in hits
+                for match in [_trusted_match(hit, by_source, by_id)] if match
+            ]
+            return {"query": query, "matches": matches}
     # Never pass user syntax to MATCH. OR quoted tokens supports punctuation and
     # arbitrary FTS operators safely, and caps query parsing work.
     tokens = list(dict.fromkeys(re.findall(r"[^\W_]+", query[:8192].lower(), re.UNICODE)))[:64]
@@ -323,6 +351,27 @@ def search_lexical_chunks(query: str, top_k: int = 5, *, include_history: bool =
 
 def search_similar_chunks(query: str, top_k: int = 5, *, include_history: bool = False) -> dict:
     limit = max(1, min(int(top_k), MAX_CANDIDATES))
+    if settings.storage_backend == "postgres" and include_history:
+        raise RuntimeError(
+            "Historical search is disabled under the Postgres cutover policy; "
+            "use current-only retrieval until history is backfilled."
+        )
+    if settings.storage_backend == "postgres" and not include_history:
+        from app.services.postgres_dense import PostgresDenseIndex
+
+        with INDEX_WRITE_LOCK:
+            documents, by_source, by_id = _registry_context(False)
+            if not documents:
+                return {"query": query, "top_k": top_k, "matches": []}
+            embedding = _embedding_function()([query])[0]
+            hits = PostgresDenseIndex(settings.postgres_url).search_detailed(
+                embedding, top_k=limit,
+            )
+            matches = [
+                match for hit in hits
+                for match in [_trusted_match(hit, by_source, by_id)] if match
+            ]
+            return {"query": query, "top_k": top_k, "matches": matches}
     with INDEX_WRITE_LOCK:
         documents, by_source, by_id = _registry_context(include_history)
         if not documents:

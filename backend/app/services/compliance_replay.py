@@ -1,10 +1,8 @@
 """Bitemporal replay from append-only facts, never present-day mutable sources."""
 from collections import defaultdict
 from datetime import date, datetime, time, timezone
-import json
 
 from fastapi import HTTPException
-from app.services import assurance_store as store
 
 
 def instant(value: str) -> datetime:
@@ -14,7 +12,7 @@ def instant(value: str) -> datetime:
     return parsed.astimezone(timezone.utc)
 
 
-def register_policy(db, user: dict, data: dict, *, source: dict) -> dict:
+def register_policy(records, user: dict, data: dict, *, source: dict) -> dict:
     if user["role"] not in {"reviewer", "admin"}:
         raise HTTPException(403, "Reviewer access is required.")
     if not data["series_key"].strip():
@@ -24,30 +22,19 @@ def register_policy(db, user: dict, data: dict, *, source: dict) -> dict:
     # The caller snapshots ALL extracted text before entering this transaction.
     if source["document_version"] != data["document_version"]:
         raise HTTPException(409, "Selected document version does not match the registered document.")
-    return store.create_record(db, "policy_timeline", user["username"], {
+    return records.create_record("policy_timeline", user["username"], {
         **data, "source": source,
     }, "policy_timeline.registered")
 
 
-def historical_records(db, user: dict, known_at: datetime) -> list[dict]:
+def historical_records(records, user: dict, known_at: datetime) -> list[dict]:
     """Latest known revision, not a join to the current record or document registry."""
-    store.prepare(db)
-    sql = ("SELECT sequence,record_id,kind,owner,recorded_at,revision,action,actor,data "
-           "FROM assurance_events WHERE kind IN ('exception','policy_timeline','live_run','vendor_evaluation')")
-    args = ()
-    if user["role"] not in {"reviewer", "admin"}:
-        sql += " AND owner=?"
-        args = (user["username"],)
     chosen = {}
-    for sequence, record_id, kind, owner, recorded_at, revision, action, actor, payload in db.execute(sql, args):
-        if instant(recorded_at) > known_at:
+    for row in records.historical_records(user, known_at):
+        previous = chosen.get(row["id"])
+        if previous and (previous["revision"], previous["sequence"]) >= (row["revision"], row["sequence"]):
             continue
-        previous = chosen.get(record_id)
-        if previous and (previous["revision"], previous["sequence"]) >= (revision, sequence):
-            continue
-        chosen[record_id] = {"id": record_id, "kind": kind, "owner": owner, "revision": revision,
-                             "sequence": sequence, "recorded_at": recorded_at, "action": action,
-                             "actor": actor, "data": json.loads(payload)}
+        chosen[row["id"]] = row
     return sorted(chosen.values(), key=lambda r: (r["kind"], r["id"]))
 
 
@@ -115,7 +102,7 @@ def source_state(record: dict, as_of: date) -> dict:
     return result
 
 
-def replay(db, user: dict, *, as_of: date, scope, known_at: datetime | None = None) -> dict:
+def replay(records, user: dict, *, as_of: date, scope, known_at: datetime | None = None) -> dict:
     now = datetime.now(timezone.utc)
     known_at = known_at or now
     if known_at.tzinfo is None or known_at.utcoffset() is None:
@@ -125,8 +112,8 @@ def replay(db, user: dict, *, as_of: date, scope, known_at: datetime | None = No
         raise HTTPException(422, "known_at cannot be in the future.")
     if as_of > now.date():
         raise HTTPException(422, "Historical replay as_of cannot be in the future.")
-    records = historical_records(db, user, known_at)
-    scoped = [r for r in records if r["data"].get("scope") == scope]
+    known = historical_records(records, user, known_at)
+    scoped = [r for r in known if r["data"].get("scope") == scope]
     policies = [r for r in scoped if r["kind"] == "policy_timeline" and policy_contains(r["data"], as_of)]
     groups = defaultdict(list)
     for policy in policies:
@@ -143,7 +130,7 @@ def replay(db, user: dict, *, as_of: date, scope, known_at: datetime | None = No
                    "Date replay requires whole UTC-day coverage; point-in-time branch settings are not period evidence."]
     if not policies:
         limitations.append("No effective policy version known at this cutoff; policy state is unknown.")
-    return store.create_record(db, "replay_report", user["username"], {
+    return records.create_record("replay_report", user["username"], {
         "as_of": as_of.isoformat(), "known_at": known_at.isoformat(), "scope": scope,
         "status": "ambiguous" if conflicts else "unknown", "policy_state": "ambiguous" if conflicts else "known" if policies else "unknown",
         "policies": policies, "policy_conflicts": conflicts, "exceptions": exceptions,

@@ -1,19 +1,19 @@
-import json
 from datetime import date, datetime, timezone
 from typing import Annotated
-from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import Field
 
 from app.api.access import require_reviewer
-from app.api.change_impact import load_row
-from app.api.evidence_investigations import RequestBody, prepare_store, visible_report
-from app.core.workspace_store import transaction
-from app.services.audit_trail import append_audit
+from app.api.evidence_investigations import RequestBody
 from app.services.control_monitoring import forecast_expiry, monitor_signals, verification_error
+from app.services.core_review_store import ReviewConflictError, ReviewNotFoundError
 from app.services.document_registry import list_documents
-from app.services.monitor_jobs import prepare_jobs
+from app.services.storage import (
+    control_monitoring_store,
+    evidence_investigation_store,
+    impact_report_store,
+)
 
 
 router = APIRouter(prefix="/control-monitors", tags=["Control monitoring"])
@@ -44,66 +44,33 @@ class SimulationRequest(RequestBody):
     retire_document_ids: list[ReportId] = Field(default_factory=list, max_length=8)
 
 
-def prepare(db):
-    prepare_store(db)
-    db.execute(
-        "CREATE TABLE IF NOT EXISTS control_monitors (id TEXT PRIMARY KEY, control_name TEXT NOT NULL, "
-        "baseline_id TEXT NOT NULL UNIQUE, impact_id TEXT, max_age_days INTEGER NOT NULL, "
-        "created_at TEXT NOT NULL)"
-    )
-    db.execute(
-        "CREATE TABLE IF NOT EXISTS control_remediations (id TEXT PRIMARY KEY, monitor_id TEXT NOT NULL, "
-        "opened_at TEXT NOT NULL, plan TEXT NOT NULL, due_on TEXT NOT NULL, verification_id TEXT UNIQUE, "
-        "closed_at TEXT, note TEXT, reviewer TEXT)"
-    )
-    db.execute("CREATE UNIQUE INDEX IF NOT EXISTS one_open_remediation "
-               "ON control_remediations(monitor_id) WHERE closed_at IS NULL")
-    db.execute("CREATE INDEX IF NOT EXISTS monitor_remediations "
-               "ON control_remediations(monitor_id, opened_at DESC)")
-
-
-def get_monitor(db, monitor_id):
-    row = db.execute("SELECT * FROM control_monitors WHERE id = ?", (monitor_id,)).fetchone()
-    if row is None:
-        raise HTTPException(404, "Control monitor not found.")
-    return dict(row)
-
-
-def latest_action(db, monitor_id):
-    row = db.execute(
-        "SELECT * FROM control_remediations WHERE monitor_id = ? ORDER BY opened_at DESC LIMIT 1",
-        (monitor_id,),
-    ).fetchone()
-    return dict(row) if row else None
-
-
-def active_baseline(db, monitor, user):
-    verified = db.execute(
-        "SELECT verification_id FROM control_remediations WHERE monitor_id = ? AND closed_at IS NOT NULL "
-        "ORDER BY closed_at DESC LIMIT 1", (monitor["id"],),
-    ).fetchone()
-    return visible_report(db, verified["verification_id"] if verified else monitor["baseline_id"], user)
+def active_baseline(monitor: dict, user: dict) -> dict:
+    baseline_id = control_monitoring_store().active_baseline_id(monitor["id"])
+    return evidence_investigation_store().get_investigation(baseline_id, user)
 
 
 @router.post("", status_code=201)
 def create(request: MonitorRequest, user: Reviewer):
-    monitor_id = str(uuid4())
-    with transaction() as db:
-        prepare(db)
-        report = visible_report(db, request.investigation_id, user)
-        if report["decision"] is None:
-            raise HTTPException(422, "Review the baseline investigation before monitoring it.")
-        if request.impact_id:
-            load_row(db, request.impact_id, user)
-        changed = db.execute(
-            "INSERT INTO control_monitors VALUES (?,?,?,?,?,?) ON CONFLICT(baseline_id) DO NOTHING",
-            (monitor_id, request.control_name, request.investigation_id, request.impact_id,
-             request.max_age_days, datetime.now(timezone.utc).isoformat()),
+    try:
+        report = evidence_investigation_store().get_investigation(
+            request.investigation_id, user,
         )
-        if not changed.rowcount:
-            raise HTTPException(409, "This investigation already has a monitor.")
-        append_audit(db, "monitor.created", user["username"], {"monitor_id": monitor_id})
-        return get_monitor(db, monitor_id)
+    except ReviewNotFoundError as error:
+        raise HTTPException(404, "Investigation not found.") from error
+    if report["decision"] is None:
+        raise HTTPException(422, "Review the baseline investigation before monitoring it.")
+    if request.impact_id:
+        try:
+            impact_report_store().get_report(request.impact_id, user)
+        except ReviewNotFoundError as error:
+            raise HTTPException(404, "Impact report not found.") from error
+    try:
+        return control_monitoring_store().create_monitor(
+            request.control_name, request.investigation_id, request.impact_id,
+            request.max_age_days, user["username"],
+        )
+    except ReviewConflictError as error:
+        raise HTTPException(409, "This investigation already has a monitor.") from error
 
 
 @router.get("")
@@ -111,15 +78,12 @@ def list_monitors(user: Reviewer, offset: Annotated[int, Query(ge=0)] = 0,
                   horizon_days: Annotated[int, Query(ge=0, le=365)] = 30):
     registry = {row["id"]: row for row in list_documents()}
     today = datetime.now(timezone.utc).date()
-    with transaction() as db:
-        prepare(db)
-        monitors = [dict(row) for row in db.execute(
-            "SELECT * FROM control_monitors ORDER BY created_at DESC, id LIMIT 25 OFFSET ?", (offset,),
-        )]
-        snapshots = [(monitor, active_baseline(db, monitor, user), latest_action(db, monitor["id"]))
-                     for monitor in monitors]
+    store = control_monitoring_store()
+    monitors = store.list_monitors(offset=offset, limit=25)
     result = []
-    for monitor, baseline, action in snapshots:
+    for monitor in monitors:
+        baseline = active_baseline(monitor, user)
+        action = store.latest_action(monitor["id"])
         alerts = monitor_signals(baseline, registry, monitor["max_age_days"], today)
         result.append({
             **monitor, "active_baseline_id": baseline["id"], "claim": baseline["claim"],
@@ -143,17 +107,17 @@ def cited_sources(baseline):
 def simulate(monitor_id: str, request: SimulationRequest, user: Reviewer):
     if request.effective_on < datetime.now(timezone.utc).date():
         raise HTTPException(422, "Use a proposed effective date of today or later.")
-    with transaction() as db:
-        prepare(db)
-        monitor = get_monitor(db, monitor_id)
-        baseline = active_baseline(db, monitor, user)
+    try:
+        monitor = control_monitoring_store().get_monitor(monitor_id)
+        baseline = active_baseline(monitor, user)
+    except ReviewNotFoundError as error:
+        raise HTTPException(404, "Control monitor not found.") from error
     retired = set(request.retire_document_ids)
     if retired - {source["id"] for source in cited_sources(baseline)}:
         raise HTTPException(422, "Only cited evidence can be retired in this simulation.")
 
     registry = {row["id"]: row for row in list_documents()}
     current = monitor_signals(baseline, registry, monitor["max_age_days"], request.effective_on)
-    # Retirements are applied only to an in-memory projection.
     projected = monitor_signals(baseline, {key: row for key, row in registry.items() if key not in retired},
                                 request.max_age_days, request.effective_on)
     previous = {(row["document_id"], signal) for row in current for signal in row["signals"]}
@@ -168,43 +132,39 @@ def simulate(monitor_id: str, request: SimulationRequest, user: Reviewer):
 
 @router.get("/alerts")
 def list_alerts(user: Reviewer):
-    with transaction() as db:
-        prepare(db)
-        prepare_jobs(db)
-        rows = db.execute(
-            "SELECT a.*,m.control_name FROM monitor_alerts a JOIN control_monitors m ON m.id=a.monitor_id "
-            "WHERE a.resolved IS NULL ORDER BY a.opened DESC,m.id,a.subject,a.kind LIMIT 100"
-        )
-        scan = db.execute("SELECT due,failures FROM monitor_scan WHERE id=1").fetchone()
-        return {"alerts": [dict(row) for row in rows], "next_scan": scan["due"] or None,
-                "consecutive_failures": scan["failures"]}
+    return control_monitoring_store().list_alerts()
 
 
 @router.get("/{monitor_id}/audit-package")
 def audit_package(monitor_id: str, user: Reviewer, response: Response):
     response.headers["Cache-Control"] = "no-store"
-    with transaction() as db:
-        prepare(db)
-        prepare_jobs(db)
-        monitor = get_monitor(db, monitor_id)
-        impact = None
-        if monitor["impact_id"]:
-            impact = dict(load_row(db, monitor["impact_id"], user))
-            impact["analysis"] = json.loads(impact.pop("data"))
-        return {
-            "schema_version": 1,
-            "exported_at": datetime.now(timezone.utc).isoformat(),
-            "monitor": monitor,
-            "regulatory_impact": impact,
-            "original_investigation": visible_report(db, monitor["baseline_id"], user),
-            "active_investigation": active_baseline(db, monitor, user),
-            "remediations": [dict(row) for row in db.execute(
-                "SELECT * FROM control_remediations WHERE monitor_id=? ORDER BY opened_at", (monitor_id,),
-            )],
-            "alerts": [dict(row) for row in db.execute(
-                "SELECT * FROM monitor_alerts WHERE monitor_id=? ORDER BY opened,subject,kind", (monitor_id,),
-            )],
-        }
+    store = control_monitoring_store()
+    try:
+        monitor = store.get_monitor(monitor_id)
+    except ReviewNotFoundError as error:
+        raise HTTPException(404, "Control monitor not found.") from error
+    impact = None
+    if monitor["impact_id"]:
+        try:
+            impact = impact_report_store().get_report(monitor["impact_id"], user)
+        except ReviewNotFoundError as error:
+            raise HTTPException(404, "Impact report not found.") from error
+    try:
+        original = evidence_investigation_store().get_investigation(
+            monitor["baseline_id"], user,
+        )
+    except ReviewNotFoundError as error:
+        raise HTTPException(404, "Investigation not found.") from error
+    return {
+        "schema_version": 1,
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "monitor": monitor,
+        "regulatory_impact": impact,
+        "original_investigation": original,
+        "active_investigation": active_baseline(monitor, user),
+        "remediations": store.list_remediations(monitor_id),
+        "alerts": store.list_alerts_for_monitor(monitor_id),
+    }
 
 
 @router.post("/{monitor_id}/remediation", status_code=201)
@@ -212,45 +172,39 @@ def open_remediation(monitor_id: str, request: RemediationRequest, user: Reviewe
     now = datetime.now(timezone.utc)
     if request.due_on < now.date():
         raise HTTPException(422, "The remediation due date must be today or later.")
-    with transaction() as db:
-        prepare(db)
-        get_monitor(db, monitor_id)
-        action = latest_action(db, monitor_id)
-        if action and not action["closed_at"]:
-            raise HTTPException(409, "This monitor already has an open remediation.")
-        action_id = str(uuid4())
-        db.execute(
-            "INSERT INTO control_remediations (id, monitor_id, opened_at, plan, due_on) VALUES (?,?,?,?,?)",
-            (action_id, monitor_id, now.isoformat(), request.plan, request.due_on.isoformat()),
+    try:
+        control_monitoring_store().get_monitor(monitor_id)
+        return control_monitoring_store().open_remediation(
+            monitor_id, request.plan, request.due_on, user["username"],
         )
-        append_audit(db, "remediation.opened", user["username"], {"monitor_id": monitor_id, "id": action_id})
-        return latest_action(db, monitor_id)
+    except ReviewNotFoundError as error:
+        raise HTTPException(404, "Control monitor not found.") from error
+    except ReviewConflictError as error:
+        raise HTTPException(409, "This monitor already has an open remediation.") from error
 
 
 @router.post("/{monitor_id}/remediation/{action_id}/verify")
 def verify(monitor_id: str, action_id: str, request: VerificationRequest, user: Reviewer):
     registry = {row["id"]: row for row in list_documents()}
     now = datetime.now(timezone.utc)
-    with transaction() as db:
-        prepare(db)
-        monitor = get_monitor(db, monitor_id)
-        action = latest_action(db, monitor_id)
+    store = control_monitoring_store()
+    try:
+        monitor = store.get_monitor(monitor_id)
+        action = store.latest_action(monitor_id)
         if not action or action["id"] != action_id or action["closed_at"]:
             raise HTTPException(409, "The selected remediation is no longer open.")
-        follow_up = visible_report(db, request.investigation_id, user)
-        baseline = active_baseline(db, monitor, user)
-        error = verification_error(baseline, follow_up, action["opened_at"], registry, monitor["max_age_days"],
-                                   now.date())
+        follow_up = evidence_investigation_store().get_investigation(
+            request.investigation_id, user,
+        )
+        baseline = active_baseline(monitor, user)
+        error = verification_error(baseline, follow_up, action["opened_at"], registry,
+                                   monitor["max_age_days"], now.date())
         if error:
             raise HTTPException(422, error)
-        if db.execute("SELECT 1 FROM control_remediations WHERE verification_id = ?",
-                      (request.investigation_id,)).fetchone():
-            raise HTTPException(409, "This investigation was already used to verify a remediation.")
-        db.execute(
-            "UPDATE control_remediations SET verification_id=?, closed_at=?, note=?, reviewer=? WHERE id=?",
-            (follow_up["id"], now.isoformat(), request.note, user["username"], action["id"]),
+        return store.verify_remediation(
+            monitor_id, action_id, follow_up["id"], request.note, user["username"],
         )
-        append_audit(db, "remediation.verified", user["username"], {
-            "monitor_id": monitor_id, "id": action_id, "investigation_id": follow_up["id"],
-        })
-        return latest_action(db, monitor_id)
+    except ReviewNotFoundError as error:
+        raise HTTPException(404, "Control monitor or investigation not found.") from error
+    except ReviewConflictError as error:
+        raise HTTPException(409, str(error)) from error

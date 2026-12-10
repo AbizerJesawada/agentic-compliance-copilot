@@ -3,10 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
-from sqlite3 import Row
 from typing import Annotated, Literal
-from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
@@ -14,16 +11,10 @@ from pydantic import BaseModel, Field
 
 from app.agent.runtime import EvidenceAgent, single_shot
 from app.api.access import CurrentUser, limit_workflow, require_reviewer
-from app.core.migrations import ensure_schema_objects
-from app.core.workspace_store import transaction
-from app.services.audit_trail import append_audit
+from app.services.core_review_store import ReviewConflictError, ReviewNotFoundError
+from app.services.storage import agent_run_store
 
 router = APIRouter(prefix="/agent", tags=["Agent"])
-
-SUMMARY_COLUMNS = (
-    "id, owner, created_at, goal, verdict, sufficiency, requires_review, "
-    "steps, termination, elapsed_ms, status, reviewer, reviewed_at, note"
-)
 
 
 class InvestigateRequest(BaseModel):
@@ -36,29 +27,6 @@ class InvestigateRequest(BaseModel):
 class ReviewRequest(BaseModel):
     decision: Literal["accepted", "changes_requested"]
     note: str = Field(min_length=1, max_length=2000)
-
-
-def ensure_table(db) -> None:
-    db.row_factory = Row
-    ensure_schema_objects(db, 8)
-
-
-def visible_row(db, run_id: str, user: dict) -> Row:
-    ensure_table(db)
-    db.row_factory = Row
-    row = db.execute("SELECT * FROM agent_runs WHERE id = ?", (run_id,)).fetchone()
-    if row is None or (
-        row["owner"] != user["username"] and user["role"] not in {"reviewer", "admin"}
-    ):
-        raise HTTPException(404, "Agent run not found.")
-    return row
-
-
-def serialise(row: Row) -> dict:
-    payload = {key: row[key] for key in row.keys() if key != "data"}
-    payload["requires_review"] = bool(payload["requires_review"])
-    payload["result"] = json.loads(row["data"])
-    return payload
 
 
 @router.post("/investigate", status_code=201, dependencies=[Depends(limit_workflow("agent", 30))])
@@ -75,49 +43,20 @@ def investigate(request: InvestigateRequest, user: CurrentUser):
             },
             "single_shot": single_shot(request.goal, top_k=request.top_k),
         }
-    run_id = str(uuid4())
-    metrics = result["sufficiency"]
-    with transaction() as db:
-        ensure_table(db)
-        db.execute(
-            "INSERT INTO agent_runs (id, owner, created_at, goal, verdict, sufficiency, "
-            "requires_review, steps, termination, elapsed_ms, data) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                run_id, user["username"], datetime.now(timezone.utc).isoformat(),
-                request.goal, result["verdict"], metrics["score"],
-                1 if result["requires_review"] else 0, result["steps"],
-                result["termination"], result["elapsed_ms"],
-                json.dumps(result, ensure_ascii=False),
-            ),
-        )
-        append_audit(db, "agent.investigated", user["username"], {
-            "run_id": run_id, "verdict": result["verdict"], "steps": result["steps"],
-        })
-        return serialise(visible_row(db, run_id, user))
+    return agent_run_store().create_run(user["username"], request.goal, result)
 
 
 @router.get("/runs")
 def list_runs(user: CurrentUser):
-    with transaction() as db:
-        ensure_table(db)
-        if user["role"] in {"reviewer", "admin"}:
-            rows = db.execute(
-                f"SELECT {SUMMARY_COLUMNS} FROM agent_runs ORDER BY created_at DESC, id LIMIT 50"
-            ).fetchall()
-        else:
-            rows = db.execute(
-                f"SELECT {SUMMARY_COLUMNS} FROM agent_runs WHERE owner = ? "
-                "ORDER BY created_at DESC, id LIMIT 50",
-                (user["username"],),
-            ).fetchall()
-        return {"runs": [dict(row) for row in rows]}
+    return {"runs": agent_run_store().list_runs(user)}
 
 
 @router.get("/runs/{run_id}")
 def get_run(run_id: str, user: CurrentUser):
-    with transaction() as db:
-        return serialise(visible_row(db, run_id, user))
+    try:
+        return agent_run_store().get_run(run_id, user)
+    except ReviewNotFoundError as error:
+        raise HTTPException(404, "Agent run not found.") from error
 
 
 @router.post("/runs/{run_id}/review")
@@ -126,28 +65,22 @@ def review_run(
     request: ReviewRequest,
     user: Annotated[dict, Depends(require_reviewer)],
 ):
-    with transaction() as db:
-        visible_row(db, run_id, user)
-        result = db.execute(
-            "UPDATE agent_runs SET status = ?, reviewer = ?, reviewed_at = ?, note = ? "
-            "WHERE id = ? AND status = 'pending_review'",
-            (
-                request.decision, user["username"],
-                datetime.now(timezone.utc).isoformat(), request.note, run_id,
-            ),
+    try:
+        return agent_run_store().review_run(
+            run_id, request.decision, user["username"], request.note,
         )
-        if result.rowcount != 1:
-            raise HTTPException(409, "This agent run already has a reviewer decision.")
-        append_audit(db, "agent.reviewed", user["username"], {
-            "run_id": run_id, "decision": request.decision,
-        })
-        return serialise(visible_row(db, run_id, user))
+    except ReviewNotFoundError as error:
+        raise HTTPException(404, "Agent run not found.") from error
+    except ReviewConflictError as error:
+        raise HTTPException(409, "This agent run already has a reviewer decision.") from error
 
 
 @router.get("/runs/{run_id}/export")
 def export_run(run_id: str, user: CurrentUser):
-    with transaction() as db:
-        payload = serialise(visible_row(db, run_id, user))
+    try:
+        payload = agent_run_store().get_run(run_id, user)
+    except ReviewNotFoundError as error:
+        raise HTTPException(404, "Agent run not found.") from error
     return Response(
         content=json.dumps(payload, indent=2, ensure_ascii=False),
         media_type="application/json",
