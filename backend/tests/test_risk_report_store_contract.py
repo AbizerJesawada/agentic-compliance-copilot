@@ -4,9 +4,11 @@ import os
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from app.core import workspace_store
+from app.services import risk_reports
 from app.services.risk_report_store import PostgresRiskReportStore, SQLiteRiskReportStore
 
 
@@ -87,6 +89,32 @@ class PostgresRiskReportStoreTests(RiskReportStoreContract, unittest.TestCase):
 
         with psycopg.connect(POSTGRES_URL) as connection:
             connection.execute("TRUNCATE risk_reports")
+
+
+@unittest.skipUnless(_postgres_available(), "set COMPLIANCE_TEST_POSTGRES_URL and install requirements-scaling")
+class RiskApiWiringTests(unittest.TestCase):
+    def setUp(self):
+        import psycopg
+
+        with psycopg.connect(POSTGRES_URL) as connection:
+            connection.execute(SCHEMA_PATH.read_text(encoding="utf-8"))
+            connection.execute("TRUNCATE risk_reports")
+
+    def test_risk_service_functions_use_postgres(self):
+        settings = SimpleNamespace(
+            storage_backend="postgres", postgres_url=POSTGRES_URL,
+        )
+        with patch.object(risk_reports, "settings", settings):
+            risk_reports.save_risk_report(RESULT, "alice")
+            reports = risk_reports.load_analyzed_risks("alice")
+        self.assertEqual([item["risk_level"] for item in reports], ["high"])
+        self.assertEqual(risk_reports.load_analyzed_risks("bob"), [])
+        import psycopg
+
+        with psycopg.connect(POSTGRES_URL) as connection:
+            self.assertEqual(
+                connection.execute("SELECT COUNT(*) FROM risk_reports").fetchone()[0], 1,
+            )
 
 
 if __name__ == "__main__":
